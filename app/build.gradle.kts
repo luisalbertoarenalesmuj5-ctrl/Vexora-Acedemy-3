@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.vexoraacademy.vxrklm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "2.1"
+    versionCode = 4
+    versionName = "2.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -69,10 +69,15 @@ android {
     includeInBundle = true
   }
   packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
     resources {
       excludes += setOf(
         "META-INF/LICENSE*",
+        "META-INF/**/LICENSE*",
         "META-INF/NOTICE*",
+        "META-INF/**/NOTICE*",
         "META-INF/*.version",
         "META-INF/com/android/build/gradle/app-metadata.properties"
       )
