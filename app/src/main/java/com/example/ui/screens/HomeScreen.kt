@@ -168,7 +168,14 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        StatsTopPills(profile.coins, profile.gems, profile.streakDays, onShopClick = onOpenShop)
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatsTopPills(profile.coins, profile.gems, profile.streakDays, onShopClick = onOpenShop)
+                        }
                         Surface(
                             shape = CircleShape,
                             color = VexoraSurface,
@@ -186,23 +193,23 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Hero Academy Banner & Primary CTAs
+            // 2. Hero Academy Banner & Primary CTAs (responsive, zero clipping)
             item {
-                GlassCard(glowColor = VexoraElectricBlue, cornerRadius = 24.dp) {
+                GlassCard(glowColor = VexoraCyan, cornerRadius = 26.dp) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         AcademyHeroIllustration(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(205.dp)
+                                .matchParentSize()
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            VexoraLogoBadge(showTagline = true)
-                            Spacer(Modifier.height(42.dp))
+                            VexoraLogoBadge(showTagline = true, crestSize = 54.dp)
+                            Spacer(Modifier.height(18.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -263,34 +270,44 @@ fun HomeScreen(
                         dailyMissions.forEach { mission ->
                             val current = mission.progressSelector(profile).coerceAtMost(mission.target)
                             val claimed = mission.id in profile.claimedMissionIds
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = mission.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (claimed) VexoraEmerald else VexoraTextPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "$current/${mission.target}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = VexoraCyan,
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = VexoraGold.copy(alpha = 0.2f),
+                            val ratio = if (mission.target == 0) 0f else current.toFloat() / mission.target.toFloat()
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = if (claimed) "✓" else "+${mission.coinsReward}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = VexoraGold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        text = mission.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (claimed) VexoraEmerald else VexoraTextPrimary,
+                                        modifier = Modifier.weight(1f),
                                     )
+                                    Text(
+                                        text = "$current/${mission.target}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = VexoraCyan,
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = (if (claimed) VexoraEmerald else VexoraGold).copy(alpha = 0.22f),
+                                        border = BorderStroke(0.8.dp, (if (claimed) VexoraEmerald else VexoraGold).copy(alpha = 0.6f)),
+                                    ) {
+                                        Text(
+                                            text = if (claimed) "✓" else "+${mission.coinsReward}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (claimed) VexoraEmerald else VexoraGold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        )
+                                    }
                                 }
+                                XpProgressBar(
+                                    progress = ratio,
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    startColor = if (claimed) VexoraEmerald else VexoraAmber,
+                                    endColor = if (claimed) VexoraCyan else VexoraGold,
+                                )
                             }
                         }
                         NeonGameButton(
@@ -365,10 +382,17 @@ fun HomeScreen(
                                         minLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val subProgress = if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size.toFloat()
                                     Text(
                                         text = "$done/${lessons.size} lecciones",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
+                                    )
+                                    XpProgressBar(
+                                        progress = subProgress,
+                                        modifier = Modifier.fillMaxWidth().height(5.dp),
+                                        startColor = subject.color,
+                                        endColor = subject.accentColor,
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
@@ -501,7 +525,7 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text("VEXORA AI", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraCyan)
-                            VexoraAiRobotMascot(size = 64.dp)
+                            VexoraAiRobotMascot(size = 76.dp)
                             Text("Tu tutor inteligente", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary, textAlign = TextAlign.Center)
                             NeonGameButton(
                                 text = "Preguntar »",

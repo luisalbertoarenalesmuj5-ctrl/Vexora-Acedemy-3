@@ -216,10 +216,21 @@ fun CodeLabScreen(
             item {
                 GlassCard(glowColor = if (lastPassed) VexoraEmerald else VexoraElectricBlue) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Terminal, "Consola", tint = if (lastPassed) VexoraEmerald else VexoraCyan, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Salida en entorno seguro", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Terminal, "Consola", tint = if (lastPassed) VexoraEmerald else VexoraCyan, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Salida en entorno seguro", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).background(VexoraRose, androidx.compose.foundation.shape.CircleShape))
+                                Box(Modifier.size(8.dp).background(VexoraGold, androidx.compose.foundation.shape.CircleShape))
+                                Box(Modifier.size(8.dp).background(VexoraEmerald, androidx.compose.foundation.shape.CircleShape))
+                            }
                         }
                         Box(
                             modifier = Modifier

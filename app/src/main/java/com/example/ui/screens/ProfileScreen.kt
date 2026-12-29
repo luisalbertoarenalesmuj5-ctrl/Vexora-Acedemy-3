@@ -286,12 +286,16 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF101B3F), Color(0xFF1E1044))), RoundedCornerShape(20.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF0E1B42), Color(0xFF1E0F47), Color(0xFF0B1433))), RoundedCornerShape(20.dp))
+                        .padding(3.dp)
+                        .background(Brush.linearGradient(listOf(VexoraGold, VexoraCyan, VexoraGold)), RoundedCornerShape(18.dp))
+                        .padding(2.dp)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF0D193D), Color(0xFF1A0D3D))), RoundedCornerShape(16.dp))
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Default.WorkspacePremium, null, tint = VexoraGold, modifier = Modifier.size(48.dp))
+                    Icon(Icons.Default.WorkspacePremium, "Sello de certificado", tint = VexoraGold, modifier = Modifier.size(54.dp))
                     Text("CERTIFICADO DIGITAL", style = MaterialTheme.typography.titleLarge, color = VexoraGold)
                     Text("VEXORA ACADEMY", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
                     Spacer(Modifier.height(4.dp))

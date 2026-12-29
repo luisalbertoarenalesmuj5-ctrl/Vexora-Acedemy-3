@@ -222,13 +222,47 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                VexoraLogoBadge()
+                VexoraLogoBadge(crestSize = 60.dp)
 
-                AcademyHeroIllustration(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(175.dp)
-                )
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    glowColor = VexoraCyan,
+                    cornerRadius = 26.dp,
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AcademyHeroIllustration(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            com.example.ui.components.AvatarBadge(
+                                avatarId = "default",
+                                frameId = "frame_gold",
+                                size = 58.dp,
+                                useHeroPortrait = true,
+                            )
+                            Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                color = com.example.ui.theme.VexoraVoid.copy(alpha = 0.82f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, VexoraGold.copy(alpha = 0.65f)),
+                            ) {
+                                Text(
+                                    text = "Edición Pro • Nivel 1–100",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VexoraGold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),

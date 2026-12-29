@@ -4,11 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -237,32 +240,47 @@ private fun VexoraAuthenticatedApp(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!useRail) {
-                        NavigationBar(
-                            containerColor = VexoraVoid.copy(alpha = 0.94f),
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
                         ) {
-                            tabs.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        vexoraViewModel.soundManager.playClick()
-                                        navController.navigate(tab.route) {
-                                            popUpTo(Routes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = VexoraCyan,
-                                        selectedTextColor = VexoraCyan,
-                                        unselectedIconColor = VexoraTextMuted,
-                                        unselectedTextColor = VexoraTextMuted,
-                                        indicatorColor = VexoraPurple.copy(alpha = 0.35f),
-                                    ),
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 0.dp)
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                            listOf(VexoraCyan.copy(alpha = 0.55f), VexoraPurple.copy(alpha = 0.65f), VexoraCyan.copy(alpha = 0.55f))
+                                        )
+                                    )
+                            )
+                            NavigationBar(
+                                containerColor = VexoraVoid.copy(alpha = 0.96f),
+                                tonalElevation = 0.dp,
+                            ) {
+                                tabs.forEach { tab ->
+                                    val selected = currentRoute == tab.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = {
+                                            vexoraViewModel.soundManager.playClick()
+                                            navController.navigate(tab.route) {
+                                                popUpTo(Routes.HOME) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = VexoraCyan,
+                                            selectedTextColor = VexoraCyan,
+                                            unselectedIconColor = VexoraTextMuted,
+                                            unselectedTextColor = VexoraTextMuted,
+                                            indicatorColor = VexoraPurple.copy(alpha = 0.35f),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }

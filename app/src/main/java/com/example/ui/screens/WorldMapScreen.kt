@@ -46,10 +46,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.AcademyContent
 import com.example.model.LevelCalculator
 import com.example.model.StudentProfile
@@ -115,13 +120,38 @@ fun WorldMapScreen(
         ) {
             val mapW = constraints.maxWidth.toFloat()
             val mapH = constraints.maxHeight.toFloat()
+            val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_world_map) else null
+
+            // Ultra-pro 3D floating-islands world artwork
+            AsyncImage(
+                model = R.drawable.img_world_map,
+                contentDescription = "Mapa del Mundo Vexora",
+                placeholder = previewPainter,
+                error = previewPainter,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            // Soft cosmos vignette so pins and energy paths pop crisply
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                VexoraVoid.copy(alpha = 0.25f),
+                                Color.Transparent,
+                                VexoraVoid.copy(alpha = 0.35f),
+                            )
+                        )
+                    )
+            )
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Futuristic 3D perspective horizon grid
-                val gridColor = VexoraCyan.copy(alpha = 0.14f)
+                // Subtle translucent horizon lines
+                val gridColor = VexoraCyan.copy(alpha = 0.08f)
                 for (i in 0..8) {
                     val y = size.height * (i / 8f)
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.8.dp.toPx())
                 }
                 for (i in 0..6) {
                     val topX = size.width * (0.2f + i * 0.1f)
@@ -168,19 +198,22 @@ fun WorldMapScreen(
                 }
             }
 
-            // Interactive Zone Portal Nodes
+            // Interactive Zone Portal Nodes (safely clamped inside container bounds)
             AcademyContent.worldZones.forEach { zone ->
                 val locked = playerLevel < zone.unlockLevel
                 val subject = AcademyContent.subjectById(zone.subjectId)
                 val isSelected = selectedZone.subjectId == zone.subjectId
-                val nodeSizePx = 72.dp.value * (mapW / 380f).coerceIn(0.85f, 1.2f)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .offset {
+                            val halfW = 54.dp.toPx()
+                            val halfH = 38.dp.toPx()
+                            val maxX = (mapW - 108.dp.toPx()).coerceAtLeast(0f)
+                            val maxY = (mapH - 80.dp.toPx()).coerceAtLeast(0f)
                             IntOffset(
-                                x = (mapW * zone.xFraction - 54.dp.toPx()).roundToInt(),
-                                y = (mapH * zone.yFraction - 34.dp.toPx()).roundToInt(),
+                                x = (mapW * zone.xFraction - halfW).coerceIn(0f, maxX).roundToInt(),
+                                y = (mapH * zone.yFraction - halfH).coerceIn(0f, maxY).roundToInt(),
                             )
                         }
                         .width(108.dp)
@@ -192,12 +225,12 @@ fun WorldMapScreen(
                             .size(54.dp)
                             .clip(CircleShape)
                             .background(
-                                if (locked) Color(0xFF1E293B)
+                                if (locked) Color(0xCC1E293B)
                                 else zone.color
                             )
                             .border(
-                                width = if (isSelected) 3.dp else 1.5.dp,
-                                color = if (isSelected) VexoraGold else Color.White.copy(alpha = 0.7f),
+                                width = if (isSelected) 3.dp else 1.8.dp,
+                                color = if (isSelected) VexoraGold else Color.White.copy(alpha = 0.85f),
                                 shape = CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -210,18 +243,24 @@ fun WorldMapScreen(
                         )
                     }
                     Spacer(Modifier.height(3.dp))
-                    Surface(color = VexoraVoid.copy(alpha = 0.85f), shape = RoundedCornerShape(8.dp)) {
+                    Surface(
+                        color = VexoraVoid.copy(alpha = 0.90f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.border(
+                            width = if (isSelected) 1.dp else 0.6.dp,
+                            color = if (isSelected) VexoraGold else Color.White.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(8.dp),
+                        ),
+                    ) {
                         Text(
                             text = subject.shortName,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isSelected) VexoraGold else VexoraTextPrimary,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
                 }
-                @Suppress("UNUSED_EXPRESSION")
-                nodeSizePx
             }
         }
 
