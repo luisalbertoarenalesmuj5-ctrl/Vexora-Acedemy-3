@@ -19,11 +19,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +64,7 @@ import com.example.ui.theme.VexoraVoid
 @Composable
 fun MissionsScreen(
     profile: StudentProfile,
+    onBack: () -> Unit = {},
     onClaimMission: (MissionItem) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) } // 0 = Misiones, 1 = Logros y Trofeos
@@ -88,9 +91,15 @@ fun MissionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Misiones y Logros", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
-                    Text("Cumple metas reales para reclamar XP, monedas y gemas.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("missions_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al inicio", tint = VexoraTextPrimary)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                        Text("Misiones y Logros", style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
+                        Text("Cumple metas reales para reclamar XP, monedas y gemas.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                    }
                 }
             }
 

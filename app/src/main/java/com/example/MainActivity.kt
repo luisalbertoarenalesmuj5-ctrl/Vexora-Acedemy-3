@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +69,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.core.VexoraHeartsManager
+import com.example.core.VexoraStudyToolsManager
 import com.example.core.configureAppCheck
 import com.example.data.VexoraRepository
 import com.example.model.StudentProfile
@@ -75,15 +79,30 @@ import com.example.ui.components.VexoraBackdrop
 import com.example.ui.screens.AcademiesHubScreen
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BreathingScreen
 import com.example.ui.screens.CodeLabScreen
+import com.example.ui.screens.EnglishTrainerScreen
 import com.example.ui.screens.ExamScreen
+import com.example.ui.screens.FlashcardsScreen
+import com.example.ui.screens.FocusTimerScreen
+import com.example.ui.screens.FormulasScreen
+import com.example.ui.screens.HabitsScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MemoryGameScreen
 import com.example.ui.screens.MissionsScreen
+import com.example.ui.screens.NotesScreen
+import com.example.ui.screens.PeriodicTableScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RankingScreen
+import com.example.ui.screens.SavingsSimulatorScreen
+import com.example.ui.screens.ScientificCalculatorScreen
 import com.example.ui.screens.ShopScreen
+import com.example.ui.screens.SpeedQuizScreen
+import com.example.ui.screens.StudyPlannerScreen
 import com.example.ui.screens.SubjectDetailScreen
+import com.example.ui.screens.UnitConverterScreen
 import com.example.ui.screens.VexoraAiScreen
+import com.example.ui.screens.WordGuessGameScreen
 import com.example.ui.screens.WorldMapScreen
 import com.example.ui.screens.performSignOut
 import com.example.ui.theme.VexoraAcademyTheme
@@ -118,6 +137,21 @@ private object Routes {
     const val SHOP = "shop"
     const val MISSIONS = "missions"
     const val ADMIN = "admin"
+    const val FLASHCARDS = "flashcards/{subjectId}"
+    const val FOCUS = "focus"
+    const val NOTES = "notes"
+    const val CALCULATOR = "calculator"
+    const val SPEED_QUIZ = "speed_quiz"
+    const val FORMULAS = "formulas"
+    const val PLANNER = "planner"
+    const val CONVERTER = "converter"
+    const val MEMORY_GAME = "memory_game"
+    const val VOCAB_TRAINER = "vocab_trainer"
+    const val WORD_GAME = "word_game"
+    const val SAVINGS_CALC = "savings_calc"
+    const val HABITS = "habits"
+    const val PERIODIC_TABLE = "periodic_table"
+    const val BREATHING = "breathing"
 }
 
 class MainActivity : ComponentActivity() {
@@ -168,7 +202,10 @@ private fun VexoraAuthenticatedApp(
     emailVerified: Boolean,
 ) {
     val context = LocalContext.current
-    remember(context, currentUserId) { VexoraHeartsManager.ensureLoaded(context, currentUserId) }
+    remember(context, currentUserId) {
+        VexoraHeartsManager.ensureLoaded(context, currentUserId)
+        VexoraStudyToolsManager.ensureLoaded(context, currentUserId)
+    }
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
@@ -215,6 +252,57 @@ private fun VexoraAuthenticatedApp(
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: Routes.HOME
+
+    // Highlight the parent top-level tab even when viewing a nested sub-screen
+    val activeTabRoute = when {
+        currentRoute == Routes.HOME || currentRoute == Routes.FOCUS || currentRoute == Routes.NOTES ||
+            currentRoute == Routes.CALCULATOR || currentRoute == Routes.SPEED_QUIZ || currentRoute == Routes.FORMULAS ||
+            currentRoute == Routes.PLANNER || currentRoute == Routes.CONVERTER || currentRoute == Routes.MEMORY_GAME ||
+            currentRoute == Routes.VOCAB_TRAINER || currentRoute == Routes.WORD_GAME || currentRoute == Routes.SAVINGS_CALC ||
+            currentRoute == Routes.HABITS || currentRoute == Routes.PERIODIC_TABLE || currentRoute == Routes.BREATHING -> Routes.HOME
+        currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute == Routes.CODELAB || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS -> Routes.ACADEMIES
+        currentRoute == Routes.WORLD -> Routes.WORLD
+        currentRoute == Routes.AI -> Routes.AI
+        currentRoute == Routes.PROFILE || currentRoute == Routes.ADMIN -> Routes.PROFILE
+        else -> Routes.HOME
+    }
+
+    fun navigateToTab(route: String) {
+        vexoraViewModel.soundManager.playClick()
+        if (route == Routes.HOME) {
+            val popped = navController.popBackStack(Routes.HOME, inclusive = false)
+            if (!popped && currentRoute != Routes.HOME) {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        } else {
+            if (currentRoute == route) return
+            navController.navigate(route) {
+                popUpTo(Routes.HOME) {
+                    inclusive = false
+                    saveState = false
+                }
+                launchSingleTop = true
+                restoreState = false
+            }
+        }
+    }
+
+    fun safeNavigate(route: String) {
+        vexoraViewModel.soundManager.playClick()
+        navController.navigate(route) {
+            launchSingleTop = true
+        }
+    }
+
+    fun safePopBack() {
+        vexoraViewModel.soundManager.playClick()
+        if (!navController.popBackStack()) {
+            navigateToTab(Routes.HOME)
+        }
+    }
 
     val tabs = remember {
         listOf(
@@ -265,17 +353,10 @@ private fun VexoraAuthenticatedApp(
                                 tonalElevation = 0.dp,
                             ) {
                                 tabs.forEach { tab ->
-                                    val selected = currentRoute == tab.route
+                                    val selected = activeTabRoute == tab.route
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = {
-                                            vexoraViewModel.soundManager.playClick()
-                                            navController.navigate(tab.route) {
-                                                popUpTo(Routes.HOME) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
+                                        onClick = { navigateToTab(tab.route) },
                                         icon = { Icon(tab.icon, contentDescription = tab.label) },
                                         label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                         colors = NavigationBarItemDefaults.colors(
@@ -301,17 +382,10 @@ private fun VexoraAuthenticatedApp(
                     if (useRail) {
                         NavigationRail(containerColor = VexoraVoid.copy(alpha = 0.92f)) {
                             tabs.forEach { tab ->
-                                val selected = currentRoute == tab.route
+                                val selected = activeTabRoute == tab.route
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = {
-                                        vexoraViewModel.soundManager.playClick()
-                                        navController.navigate(tab.route) {
-                                            popUpTo(Routes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
+                                    onClick = { navigateToTab(tab.route) },
                                     icon = { Icon(tab.icon, contentDescription = tab.label) },
                                     label = { Text(tab.label) },
                                     colors = NavigationRailItemDefaults.colors(
@@ -337,32 +411,55 @@ private fun VexoraAuthenticatedApp(
                                 CircularProgressIndicator(color = VexoraCyan)
                             }
                         } else {
-                            NavHost(navController = navController, startDestination = Routes.HOME) {
+                            NavHost(
+                                navController = navController,
+                                startDestination = Routes.HOME,
+                                enterTransition = { fadeIn(animationSpec = tween(180)) },
+                                exitTransition = { fadeOut(animationSpec = tween(150)) },
+                                popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+                                popExitTransition = { fadeOut(animationSpec = tween(150)) },
+                            ) {
                                 composable(Routes.HOME) {
                                     HomeScreen(
                                         profile = activeProfile,
                                         leaderboard = leaderboard,
                                         announcements = announcements,
                                         isAdmin = vexoraViewModel.isAdmin,
-                                        onContinueLearning = { navController.navigate(Routes.ACADEMIES) },
-                                        onEnterWorld = { navController.navigate(Routes.WORLD) },
-                                        onOpenSubject = { id -> navController.navigate("subject/$id") },
-                                        onOpenMissions = { navController.navigate(Routes.MISSIONS) },
-                                        onOpenRanking = { navController.navigate(Routes.RANKING) },
-                                        onOpenShop = { navController.navigate(Routes.SHOP) },
-                                        onOpenAi = { navController.navigate(Routes.AI) },
-                                        onOpenExams = { navController.navigate("exam/all") },
-                                        onOpenProfile = { navController.navigate(Routes.PROFILE) },
-                                        onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+                                        onContinueLearning = { navigateToTab(Routes.ACADEMIES) },
+                                        onEnterWorld = { navigateToTab(Routes.WORLD) },
+                                        onOpenSubject = { id -> safeNavigate("subject/$id") },
+                                        onOpenMissions = { safeNavigate(Routes.MISSIONS) },
+                                        onOpenRanking = { safeNavigate(Routes.RANKING) },
+                                        onOpenShop = { safeNavigate(Routes.SHOP) },
+                                        onOpenAi = { navigateToTab(Routes.AI) },
+                                        onOpenExams = { safeNavigate("exam/all") },
+                                        onOpenFlashcards = { safeNavigate("flashcards/all") },
+                                        onOpenFocus = { safeNavigate(Routes.FOCUS) },
+                                        onOpenNotes = { safeNavigate(Routes.NOTES) },
+                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenCalculator = { safeNavigate(Routes.CALCULATOR) },
+                                        onOpenSpeedQuiz = { safeNavigate(Routes.SPEED_QUIZ) },
+                                        onOpenFormulas = { safeNavigate(Routes.FORMULAS) },
+                                        onOpenPlanner = { safeNavigate(Routes.PLANNER) },
+                                        onOpenConverter = { safeNavigate(Routes.CONVERTER) },
+                                        onOpenMemoryGame = { safeNavigate(Routes.MEMORY_GAME) },
+                                        onOpenVocabTrainer = { safeNavigate(Routes.VOCAB_TRAINER) },
+                                        onOpenWordGame = { safeNavigate(Routes.WORD_GAME) },
+                                        onOpenSavings = { safeNavigate(Routes.SAVINGS_CALC) },
+                                        onOpenHabits = { safeNavigate(Routes.HABITS) },
+                                        onOpenPeriodicTable = { safeNavigate(Routes.PERIODIC_TABLE) },
+                                        onOpenBreathing = { safeNavigate(Routes.BREATHING) },
+                                        onOpenProfile = { navigateToTab(Routes.PROFILE) },
+                                        onOpenAdmin = { safeNavigate(Routes.ADMIN) },
                                         onClaimDailyReward = { vexoraViewModel.claimDailyReward() },
                                     )
                                 }
                                 composable(Routes.ACADEMIES) {
                                     AcademiesHubScreen(
                                         profile = activeProfile,
-                                        onOpenSubject = { id -> navController.navigate("subject/$id") },
-                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
-                                        onOpenExam = { id -> navController.navigate("exam/$id") },
+                                        onOpenSubject = { id -> safeNavigate("subject/$id") },
+                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenExam = { id -> safeNavigate("exam/$id") },
                                     )
                                 }
                                 composable(
@@ -374,35 +471,36 @@ private fun VexoraAuthenticatedApp(
                                         subjectId = sid,
                                         profile = activeProfile,
                                         customLessons = customLessons,
-                                        onBack = { navController.popBackStack() },
+                                        onBack = { safePopBack() },
                                         onCompleteLesson = vexoraViewModel::completeLesson,
-                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
-                                        onOpenExam = { id -> navController.navigate("exam/$id") },
+                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenExam = { id -> safeNavigate("exam/$id") },
+                                        onOpenFlashcards = { id -> safeNavigate("flashcards/$id") },
                                         onAskTeacher = { subjectId, prompt ->
                                             aiViewModel.setSubject(subjectId)
                                             pendingAiPrompt = prompt
-                                            navController.navigate(Routes.AI)
+                                            navigateToTab(Routes.AI)
                                         },
                                     )
                                 }
                                 composable(Routes.CODELAB) {
                                     CodeLabScreen(
                                         profile = activeProfile,
-                                        onBack = { navController.popBackStack() },
+                                        onBack = { safePopBack() },
                                         onChallengeCompleted = vexoraViewModel::completeCodeChallenge,
                                         onAskAiHelp = { prompt ->
                                             pendingAiPrompt = prompt
-                                            navController.navigate(Routes.AI)
+                                            navigateToTab(Routes.AI)
                                         },
                                     )
                                 }
                                 composable(Routes.WORLD) {
                                     WorldMapScreen(
                                         profile = activeProfile,
-                                        onEnterZoneSubject = { id -> navController.navigate("subject/$id") },
-                                        onStartZoneExam = { id -> navController.navigate("exam/$id") },
-                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
-                                        onOpenAi = { navController.navigate(Routes.AI) },
+                                        onEnterZoneSubject = { id -> safeNavigate("subject/$id") },
+                                        onStartZoneExam = { id -> safeNavigate("exam/$id") },
+                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenAi = { navigateToTab(Routes.AI) },
                                     )
                                 }
                                 composable(
@@ -425,9 +523,9 @@ private fun VexoraAuthenticatedApp(
                                         onAskTeacher = { prompt ->
                                             if (sid != "all") aiViewModel.setSubject(sid)
                                             pendingAiPrompt = prompt
-                                            navController.navigate(Routes.AI)
+                                            navigateToTab(Routes.AI)
                                         },
-                                        onBack = { navController.popBackStack() },
+                                        onBack = { safePopBack() },
                                         onFinishExam = vexoraViewModel::recordExamResult,
                                     )
                                 }
@@ -437,7 +535,7 @@ private fun VexoraAuthenticatedApp(
                                         initialPrompt = pendingAiPrompt,
                                         onConsumeInitialPrompt = { pendingAiPrompt = null },
                                         onStartAiExam = { targetSubjectId ->
-                                            navController.navigate("exam/$targetSubjectId")
+                                            safeNavigate("exam/$targetSubjectId")
                                         },
                                         onEarnQuizReward = { xp, coins, msg ->
                                             vexoraViewModel.earnPracticeReward(xp, coins, msg)
@@ -449,8 +547,9 @@ private fun VexoraAuthenticatedApp(
                                         currentUserId = currentUserId,
                                         leaderboard = leaderboard,
                                         studyRooms = studyRooms,
-                                        onStartMathDuel = { navController.navigate("exam/matematicas") },
-                                        onStartCodeDuel = { navController.navigate(Routes.CODELAB) },
+                                        onBack = { safePopBack() },
+                                        onStartMathDuel = { safeNavigate("exam/matematicas") },
+                                        onStartCodeDuel = { safeNavigate(Routes.CODELAB) },
                                         onCreateRoom = vexoraViewModel::createStudyRoom,
                                         onJoinRoom = vexoraViewModel::joinStudyRoom,
                                         onReportRoom = { roomId, reason ->
@@ -461,12 +560,14 @@ private fun VexoraAuthenticatedApp(
                                 composable(Routes.SHOP) {
                                     ShopScreen(
                                         profile = activeProfile,
+                                        onBack = { safePopBack() },
                                         onBuyOrEquip = vexoraViewModel::buyOrEquipShopItem,
                                     )
                                 }
                                 composable(Routes.MISSIONS) {
                                     MissionsScreen(
                                         profile = activeProfile,
+                                        onBack = { safePopBack() },
                                         onClaimMission = vexoraViewModel::claimMission,
                                     )
                                 }
@@ -481,8 +582,152 @@ private fun VexoraAuthenticatedApp(
                                         onToggleFavorite = vexoraViewModel::toggleFavoriteSubject,
                                         onToggleSound = vexoraViewModel::toggleSound,
                                         onToggleMusic = vexoraViewModel::toggleMusic,
-                                        onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+                                        onOpenAdmin = { safeNavigate(Routes.ADMIN) },
+                                        onOpenFlashcards = { safeNavigate("flashcards/all") },
+                                        onOpenFocus = { safeNavigate(Routes.FOCUS) },
+                                        onOpenNotes = { safeNavigate(Routes.NOTES) },
                                         onSignOut = { performSignOut(credentialManager, scope) },
+                                    )
+                                }
+                                composable(
+                                    route = Routes.FLASHCARDS,
+                                    arguments = listOf(navArgument("subjectId") { type = NavType.StringType }),
+                                ) { entry ->
+                                    val sid = entry.arguments?.getString("subjectId") ?: "all"
+                                    FlashcardsScreen(
+                                        initialSubjectId = sid,
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                        onAskTeacher = { subjectId, prompt ->
+                                            if (subjectId != "all") aiViewModel.setSubject(subjectId)
+                                            pendingAiPrompt = prompt
+                                            navigateToTab(Routes.AI)
+                                        },
+                                    )
+                                }
+                                composable(Routes.FOCUS) {
+                                    FocusTimerScreen(
+                                        onBack = { safePopBack() },
+                                        onSessionReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.NOTES) {
+                                    NotesScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.CALCULATOR) {
+                                    ScientificCalculatorScreen(
+                                        onBack = { safePopBack() },
+                                        onAskTeacher = { prompt ->
+                                            aiViewModel.setSubject("matematicas")
+                                            pendingAiPrompt = prompt
+                                            navigateToTab(Routes.AI)
+                                        },
+                                    )
+                                }
+                                composable(Routes.SPEED_QUIZ) {
+                                    SpeedQuizScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.FORMULAS) {
+                                    FormulasScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.PLANNER) {
+                                    StudyPlannerScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.CONVERTER) {
+                                    UnitConverterScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.MEMORY_GAME) {
+                                    MemoryGameScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.VOCAB_TRAINER) {
+                                    EnglishTrainerScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.WORD_GAME) {
+                                    WordGuessGameScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.SAVINGS_CALC) {
+                                    SavingsSimulatorScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.HABITS) {
+                                    HabitsScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.PERIODIC_TABLE) {
+                                    PeriodicTableScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.BREATHING) {
+                                    BreathingScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.HABITS) {
+                                    HabitsScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.PERIODIC_TABLE) {
+                                    PeriodicTableScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.BREATHING) {
+                                    BreathingScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
                                     )
                                 }
                                 composable(Routes.ADMIN) {
@@ -491,7 +736,7 @@ private fun VexoraAuthenticatedApp(
                                         customLessons = customLessons,
                                         reports = reports,
                                         totalStudents = leaderboard.size,
-                                        onBack = { navController.popBackStack() },
+                                        onBack = { safePopBack() },
                                         onCreateLesson = vexoraViewModel::adminCreateLesson,
                                         onDeleteLesson = vexoraViewModel::adminDeleteLesson,
                                         onPublishAnnouncement = vexoraViewModel::adminPublishAnnouncement,

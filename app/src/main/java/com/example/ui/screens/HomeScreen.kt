@@ -23,14 +23,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +54,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.VexoraVoicePrefs
+import com.example.core.rememberStudyToolsState
 import com.example.core.rememberVexoraHearts
 import com.example.data.AcademyContent
 import com.example.model.Announcement
@@ -100,6 +120,22 @@ fun HomeScreen(
     onOpenShop: () -> Unit,
     onOpenAi: () -> Unit,
     onOpenExams: () -> Unit = {},
+    onOpenFlashcards: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
+    onOpenCodeLab: () -> Unit = {},
+    onOpenCalculator: () -> Unit = {},
+    onOpenSpeedQuiz: () -> Unit = {},
+    onOpenFormulas: () -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
+    onOpenConverter: () -> Unit = {},
+    onOpenMemoryGame: () -> Unit = {},
+    onOpenVocabTrainer: () -> Unit = {},
+    onOpenWordGame: () -> Unit = {},
+    onOpenSavings: () -> Unit = {},
+    onOpenHabits: () -> Unit = {},
+    onOpenPeriodicTable: () -> Unit = {},
+    onOpenBreathing: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onOpenAdmin: () -> Unit,
     onClaimDailyReward: () -> Unit,
@@ -108,6 +144,7 @@ fun HomeScreen(
     VexoraVoicePrefs.ensureLoaded(context)
     val activeVoice by VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val heartsState = rememberVexoraHearts()
+    val studyState = rememberStudyToolsState()
     val (level, intoXp, neededXp) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
     val xpFraction = intoXp.toFloat() / neededXp.toFloat()
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -116,6 +153,18 @@ fun HomeScreen(
     val totalLessonsDone = AcademyContent.lessons.count { it.id in profile.completedLessonIds }
     val totalCodeDone = profile.codeChallengesCompleted.toInt().coerceAtMost(AcademyContent.codeChallenges.size)
     val totalAchDone = AcademyContent.achievements.count { it.id in profile.unlockedAchievements }
+    var selectedToolCategory by remember { mutableStateOf("Todas") }
+    val habitsDoneToday = studyState.habits.count { it.isDoneToday(studyState.todayKey) }
+    val showEstudio = selectedToolCategory == "Todas" || selectedToolCategory == "Estudio"
+    val showCiencia = selectedToolCategory == "Todas" || selectedToolCategory == "Ciencia"
+    val showVida = selectedToolCategory == "Todas" || selectedToolCategory == "Vida"
+    val showJuegos = selectedToolCategory == "Todas" || selectedToolCategory == "Juegos"
+    var selectedToolCategory by remember { mutableStateOf("Todas") }
+    val habitsDoneToday = studyState.habits.count { it.isDoneToday(studyState.todayKey) }
+    val showEstudio = selectedToolCategory == "Todas" || selectedToolCategory == "Estudio"
+    val showCiencia = selectedToolCategory == "Todas" || selectedToolCategory == "Ciencia"
+    val showVida = selectedToolCategory == "Todas" || selectedToolCategory == "Vida"
+    val showJuegos = selectedToolCategory == "Todas" || selectedToolCategory == "Juegos"
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -511,6 +560,350 @@ fun HomeScreen(
                 }
             }
 
+            // 5.6 Herramientas Ultra Pro (17 herramientas con filtro por categoría)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Herramientas Ultra Pro",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = VexoraTextPrimary,
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = VexoraEmerald.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, VexoraEmerald.copy(alpha = 0.55f)),
+                        ) {
+                            Text(
+                                text = "Hoy: ${studyState.todayFocusMinutes}/${studyState.dailyGoalMinutes}m • H:$habitsDoneToday/${studyState.habits.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraEmerald,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    XpProgressBar(
+                        progress = studyState.goalProgress,
+                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                        startColor = VexoraCyan,
+                        endColor = VexoraEmerald,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val cats = listOf("Todas", "Estudio", "Ciencia", "Vida", "Juegos")
+                        items(cats) { cat ->
+                            val selected = selectedToolCategory == cat
+                            val accent = when (cat) {
+                                "Estudio" -> VexoraCyan
+                                "Ciencia" -> VexoraEmerald
+                                "Vida" -> VexoraGold
+                                "Juegos" -> VexoraPurple
+                                else -> VexoraElectricBlue
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) accent.copy(alpha = 0.25f) else VexoraSurface,
+                                border = BorderStroke(1.dp, if (selected) accent else accent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("home_tool_filter_$cat")
+                                    .clickable { selectedToolCategory = cat },
+                            ) {
+                                Text(
+                                    text = cat,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+                                    color = if (selected) accent else VexoraTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (showEstudio) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Flashcards Pro",
+                                subtitle = "${studyState.masteredCardIds.size}/${AcademyContent.lessons.size} dominadas",
+                                icon = Icons.Default.Style,
+                                accent = VexoraCyan,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_flashcards_tile",
+                                onClick = onOpenFlashcards,
+                            )
+                            ProToolTile(
+                                title = "Enfoque Pomodoro",
+                                subtitle = "${studyState.totalFocusSessions} sesiones • meta ${studyState.dailyGoalMinutes}m",
+                                icon = Icons.Default.Timer,
+                                accent = VexoraEmerald,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_focus_tile",
+                                onClick = onOpenFocus,
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Mis Notas",
+                                subtitle = "${studyState.notes.size} apuntes con voz",
+                                icon = Icons.Default.MenuBook,
+                                accent = VexoraGold,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_notes_tile",
+                                onClick = onOpenNotes,
+                            )
+                            val pendingTasks = studyState.tasks.count { !it.done }
+                            ProToolTile(
+                                title = "Agenda Escolar",
+                                subtitle = "$pendingTasks pendientes",
+                                icon = Icons.Default.CalendarMonth,
+                                accent = VexoraCyan,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_planner_tile",
+                                onClick = onOpenPlanner,
+                            )
+                        }
+                    }
+                    if (showCiencia) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Code Lab",
+                                subtitle = "$totalCodeDone/${AcademyContent.codeChallenges.size} retos resueltos",
+                                icon = Icons.Default.Code,
+                                accent = VexoraPurple,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_codelab_tile",
+                                onClick = onOpenCodeLab,
+                            )
+                            ProToolTile(
+                                title = "Calculadora Pro",
+                                subtitle = "Científica + voz",
+                                icon = Icons.Default.Calculate,
+                                accent = VexoraElectricBlue,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_calculator_tile",
+                                onClick = onOpenCalculator,
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Fórmulas y Guía",
+                                subtitle = "8 academias • copiar",
+                                icon = Icons.Default.Functions,
+                                accent = VexoraAmber,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_formulas_tile",
+                                onClick = onOpenFormulas,
+                            )
+                            ProToolTile(
+                                title = "Conversor Pro",
+                                subtitle = "6 categorías offline",
+                                icon = Icons.Default.SwapHoriz,
+                                accent = VexoraEmerald,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_converter_tile",
+                                onClick = onOpenConverter,
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Tabla Periódica",
+                                subtitle = "Quiz: ${studyState.bestPeriodicScore}/6 • 28 elem.",
+                                icon = Icons.Default.Science,
+                                accent = VexoraCyan,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_periodic_tile",
+                                onClick = onOpenPeriodicTable,
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    if (showVida) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Hábitos Pro",
+                                subtitle = "$habitsDoneToday/${studyState.habits.size} hechos hoy",
+                                icon = Icons.Default.Checklist,
+                                accent = VexoraEmerald,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_habits_tile",
+                                onClick = onOpenHabits,
+                            )
+                            ProToolTile(
+                                title = "Finanzas Pro",
+                                subtitle = "Interés y 50/30/20",
+                                icon = Icons.Default.Savings,
+                                accent = VexoraGold,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_savings_tile",
+                                onClick = onOpenSavings,
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProToolTile(
+                                title = "Inglés & Voz",
+                                subtitle = "${studyState.learnedVocabIds.size} frases + quiz",
+                                icon = Icons.Default.Translate,
+                                accent = VexoraElectricBlue,
+                                modifier = Modifier.weight(1f),
+                                testTag = "home_vocab_tile",
+                                onClick = onOpenVocabTrainer,
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                        GlassCard(glowColor = VexoraCyan, cornerRadius = 20.dp, onClick = onOpenBreathing) {
+                            Row(
+                                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.linearGradient(listOf(VexoraCyan, VexoraEmerald))),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.SelfImprovement, "Respiración y Calma", tint = VexoraVoid, modifier = Modifier.size(26.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Respiración y Calma",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = VexoraCyan,
+                                    )
+                                    Text(
+                                        text = "3 técnicas con guía de voz • ${studyState.breathingSessions} sesiones",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                    )
+                                }
+                                NeonGameButton(
+                                    text = "Iniciar",
+                                    startColor = VexoraCyan,
+                                    endColor = VexoraEmerald,
+                                    textColor = VexoraVoid,
+                                    testTag = "home_breathing_button",
+                                    onClick = onOpenBreathing,
+                                )
+                            }
+                        }
+                    }
+                    if (showJuegos) {
+                        GlassCard(glowColor = VexoraGold, cornerRadius = 20.dp, onClick = onOpenSpeedQuiz) {
+                            Row(
+                                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.linearGradient(listOf(VexoraAmber, VexoraGold))),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Bolt, "Reto Relámpago", tint = VexoraVoid, modifier = Modifier.size(28.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Reto Relámpago 60s",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = VexoraGold,
+                                    )
+                                    Text(
+                                        text = "Récord: ${studyState.bestSpeedScore} pts • Combos ×3",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                    )
+                                }
+                                NeonGameButton(
+                                    text = "¡Jugar!",
+                                    startColor = VexoraAmber,
+                                    endColor = VexoraGold,
+                                    textColor = VexoraVoid,
+                                    testTag = "home_speed_quiz_button",
+                                    onClick = onOpenSpeedQuiz,
+                                )
+                            }
+                        }
+                        GlassCard(glowColor = VexoraEmerald, cornerRadius = 20.dp, onClick = onOpenMemoryGame) {
+                            Row(
+                                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.linearGradient(listOf(VexoraEmerald, VexoraCyan))),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Extension, "Memoria Vexora", tint = VexoraVoid, modifier = Modifier.size(26.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Memoria Vexora (Pares)",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = VexoraEmerald,
+                                    )
+                                    Text(
+                                        text = if (studyState.bestMemoryMoves > 0) "Récord: ${studyState.bestMemoryMoves} jugadas • 3 niveles" else "Empareja conceptos y gana XP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                    )
+                                }
+                                NeonGameButton(
+                                    text = "Jugar",
+                                    startColor = VexoraEmerald,
+                                    endColor = VexoraCyan,
+                                    textColor = VexoraVoid,
+                                    testTag = "home_memory_button",
+                                    onClick = onOpenMemoryGame,
+                                )
+                            }
+                        }
+                        GlassCard(glowColor = VexoraPurple, cornerRadius = 20.dp, onClick = onOpenWordGame) {
+                            Row(
+                                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.linearGradient(listOf(VexoraViolet, VexoraPurple))),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Spellcheck, "Ahorcado Pro", tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Ahorcado del Saber",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = VexoraPurple,
+                                    )
+                                    Text(
+                                        text = "Récord racha: ${studyState.bestWordStreak} • 8 academias",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                    )
+                                }
+                                NeonGameButton(
+                                    text = "Jugar",
+                                    startColor = VexoraViolet,
+                                    endColor = VexoraPurple,
+                                    testTag = "home_wordgame_button",
+                                    onClick = onOpenWordGame,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 6. Progress + Daily Reward row
             item {
                 Row(
@@ -672,6 +1065,56 @@ private fun HomeQuickStatPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun ProToolTile(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    GlassCard(
+        glowColor = accent,
+        cornerRadius = 18.dp,
+        modifier = modifier.testTag(testTag),
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(accent.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(22.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = VexoraTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

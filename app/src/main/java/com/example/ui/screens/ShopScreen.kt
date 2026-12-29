@@ -14,12 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +46,7 @@ import com.example.data.AcademyContent
 import com.example.model.ShopCategory
 import com.example.model.ShopItem
 import com.example.model.StudentProfile
+import com.example.ui.components.AvatarBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.StatsTopPills
@@ -60,6 +66,7 @@ import com.example.ui.theme.VexoraVoid
 @Composable
 fun ShopScreen(
     profile: StudentProfile,
+    onBack: () -> Unit = {},
     onBuyOrEquip: (ShopItem) -> Unit,
 ) {
     var activeCategory by remember { mutableStateOf<ShopCategory?>(null) }
@@ -77,9 +84,31 @@ fun ShopScreen(
             item {
                 val ownedTotal = AcademyContent.shopItems.count { it.id in profile.ownedItemIds }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Tienda Virtual Vexora", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
-                    Text("Usa únicamente las monedas y gemas ganadas estudiando y jugando.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("shop_back_button")) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al inicio", tint = VexoraTextPrimary)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Tienda Virtual Vexora", style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
+                            Text("Usa únicamente las monedas y gemas ganadas estudiando y jugando.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                        }
+                    }
                     StatsTopPills(profile.coins, profile.gems, profile.streakDays, onShopClick = {})
+                    GlassCard(glowColor = VexoraCyan) {
+                        Row(
+                            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AvatarBadge(profile.avatarId, profile.equippedFrame, profile.equippedPet, size = 58.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Vista previa equipada", style = MaterialTheme.typography.titleSmall, color = VexoraCyan)
+                                Text(profile.displayName, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary)
+                                Text("Los cambios se aplican al instante en todo el juego.", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                            }
+                        }
+                    }
                     GlassCard(glowColor = VexoraGold) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

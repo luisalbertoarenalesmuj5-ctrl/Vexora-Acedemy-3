@@ -24,15 +24,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -61,6 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.core.MaestroSpeed
 import com.example.core.MaestroVoicePreset
+import com.example.core.VexoraHeartsManager
+import com.example.core.rememberStudyToolsState
+import com.example.core.rememberVexoraHearts
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
@@ -70,9 +78,11 @@ import com.example.model.LevelCalculator
 import com.example.model.StudentProfile
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.GlassCard
+import com.example.ui.components.HeartsRow
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.RadialLevelRing
+import com.example.ui.components.XpProgressBar
 import com.example.ui.components.formatNumber
 import com.example.ui.theme.VexoraBorder
 import com.example.ui.theme.VexoraCyan
@@ -100,12 +110,17 @@ fun ProfileScreen(
     onToggleSound: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpenFlashcards: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onSignOut: () -> Unit,
 ) {
     val (level, into, needed) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
     var showEditName by remember { mutableStateOf(false) }
     var activeCert by remember { mutableStateOf<Certificate?>(null) }
     val speaker = rememberVexoraSpeaker()
+    val heartsState = rememberVexoraHearts()
+    val studyState = rememberStudyToolsState()
     val voiceInput = rememberVexoraVoiceInput { /* permission check / setup only */ }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -144,6 +159,189 @@ fun ProfileScreen(
                     StatMiniCard("Exámenes", "${profile.examsCompleted}", VexoraPurple, Modifier.weight(1f))
                     StatMiniCard("Retos", "${profile.codeChallengesCompleted.toInt().coerceAtMost(AcademyContent.codeChallenges.size)}/${AcademyContent.codeChallenges.size}", VexoraEmerald, Modifier.weight(1f))
                     StatMiniCard("Logros", "${profile.unlockedAchievements.size}/${AcademyContent.achievements.size}", VexoraGold, Modifier.weight(1f))
+                }
+            }
+
+            // Live 5-Hearts Energy Card
+            item {
+                GlassCard(glowColor = if (heartsState.isLockedOut) VexoraRose else VexoraEmerald) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (heartsState.isLockedOut) "Corazones recargando" else "Energía de Corazones",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (heartsState.isLockedOut) VexoraRose else VexoraTextPrimary,
+                                )
+                                Text(
+                                    text = if (heartsState.isLockedOut) {
+                                        "Recuperas los 5 corazones en ${heartsState.formattedCountdown()}"
+                                    } else {
+                                        "${heartsState.hearts}/${VexoraHeartsManager.MAX_HEARTS} listos • Si pierdes los 5 esperas 5h"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (heartsState.isLockedOut) VexoraGold else VexoraEmerald,
+                                )
+                            }
+                            HeartsRow(hearts = heartsState.hearts, maxHearts = VexoraHeartsManager.MAX_HEARTS, iconSize = 18.dp)
+                        }
+                        if (heartsState.isLockedOut) {
+                            XpProgressBar(
+                                progress = heartsState.rechargeProgress,
+                                modifier = Modifier.fillMaxWidth(),
+                                startColor = VexoraRose,
+                                endColor = VexoraGold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Weekly Focus Bar Chart + Quick Tools + 8-Academy Mastery Breakdown
+            item {
+                val week = studyState.last7Days()
+                val maxMin = (week.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(studyState.dailyGoalMinutes.coerceAtLeast(10))
+                val weekTotal = week.sumOf { it.minutes }
+                GlassCard(glowColor = VexoraCyan) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.BarChart, null, tint = VexoraCyan)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Analítica Semanal", style = MaterialTheme.typography.titleMedium, color = VexoraCyan)
+                            }
+                            Text("$weekTotal min (7 días)", style = MaterialTheme.typography.labelMedium, color = VexoraEmerald)
+                        }
+
+                        // Real 7-day bar chart via Canvas
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(92.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            week.forEach { day ->
+                                val barFraction = (day.minutes.toFloat() / maxMin.toFloat()).coerceIn(0f, 1f)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom,
+                                ) {
+                                    Text(
+                                        text = if (day.minutes > 0) "${day.minutes}" else "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (day.isToday) VexoraGold else VexoraTextSecondary,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Canvas(modifier = Modifier.width(18.dp).height(54.dp)) {
+                                        val h = (size.height * barFraction).coerceAtLeast(if (day.isToday) 6.dp.toPx() else 3.dp.toPx())
+                                        drawRoundRect(
+                                            color = VexoraBorder.copy(alpha = 0.35f),
+                                            size = size,
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                        )
+                                        drawRoundRect(
+                                            brush = Brush.verticalGradient(
+                                                if (day.isToday) listOf(VexoraGold, VexoraCyan) else listOf(VexoraCyan, VexoraPurple)
+                                            ),
+                                            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
+                                            size = androidx.compose.ui.geometry.Size(size.width, h),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = day.shortLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (day.isToday) VexoraCyan else VexoraTextSecondary,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Quick launchers to new Pro tools
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = VexoraCyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, VexoraCyan.copy(alpha = 0.5f)),
+                                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable(onClick = onOpenFlashcards),
+                            ) {
+                                Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Style, null, tint = VexoraCyan, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Flashcards", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = VexoraEmerald.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, VexoraEmerald.copy(alpha = 0.5f)),
+                                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable(onClick = onOpenFocus),
+                            ) {
+                                Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Timer, null, tint = VexoraEmerald, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Pomodoro", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = VexoraGold.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, VexoraGold.copy(alpha = 0.5f)),
+                                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable(onClick = onOpenNotes),
+                            ) {
+                                Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.MenuBook, null, tint = VexoraGold, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Notas", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                }
+                            }
+                        }
+
+                        // 8-Academy mastery breakdown
+                        Text("Dominio por Academia", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AcademyContent.subjects.forEach { subject ->
+                                val lessons = AcademyContent.lessonsForSubject(subject.id)
+                                val done = lessons.count { it.id in profile.completedLessonIds }
+                                val ratio = if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size.toFloat()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = subject.shortName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                        modifier = Modifier.width(68.dp),
+                                        maxLines = 1,
+                                    )
+                                    XpProgressBar(
+                                        progress = ratio,
+                                        modifier = Modifier.weight(1f).height(7.dp),
+                                        startColor = subject.color,
+                                        endColor = subject.accentColor,
+                                    )
+                                    Text(
+                                        text = "$done/${lessons.size}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = subject.accentColor,
+                                        modifier = Modifier.width(34.dp),
+                                        textAlign = TextAlign.End,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

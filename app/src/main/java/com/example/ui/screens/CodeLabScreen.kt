@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +52,7 @@ import com.example.model.CodeChallenge
 import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
+import com.example.ui.components.XpProgressBar
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.VexoraBorder
 import com.example.ui.theme.VexoraCyan
@@ -111,6 +113,15 @@ fun CodeLabScreen(
                 }
             }
 
+            item {
+                XpProgressBar(
+                    progress = doneCodeCount.toFloat() / AcademyContent.codeChallenges.size.coerceAtLeast(1).toFloat(),
+                    modifier = Modifier.fillMaxWidth().height(7.dp),
+                    startColor = VexoraElectricBlue,
+                    endColor = VexoraEmerald,
+                )
+            }
+
             // Challenge selector
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,7 +132,7 @@ fun CodeLabScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = if (active) VexoraElectricBlue.copy(alpha = 0.35f) else VexoraVoid.copy(alpha = 0.8f),
                             border = BorderStroke(1.3.dp, if (done) VexoraEmerald else if (active) VexoraCyan else VexoraBorder),
-                            modifier = Modifier.clickable {
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable {
                                 selectedChallenge = ch
                                 selectedLanguage = ch.language
                             },
@@ -213,6 +224,16 @@ fun CodeLabScreen(
                                     }
                                 },
                             )
+                            IconButton(
+                                modifier = Modifier.testTag("codelab_reset_button"),
+                                onClick = {
+                                    code = selectedChallenge.starterCode
+                                    outputText = "Código reiniciado a la plantilla inicial."
+                                    lastPassed = false
+                                },
+                            ) {
+                                Icon(Icons.Default.Refresh, "Reiniciar código", tint = VexoraGold)
+                            }
                             NeonGameButton(
                                 text = "VEXORA AI",
                                 icon = Icons.Default.AutoAwesome,
@@ -299,7 +320,32 @@ private fun evaluateSafeCode(challenge: CodeChallenge, lang: String, source: Str
         if (p != null) lines.add("[Párrafo] $p")
     }
 
-    val missing = challenge.requiredTokens.filter { token -> !clean.contains(token) }
+    // CSS rule preview summary
+    if (lang.equals("CSS", ignoreCase = true)) {
+        if (clean.contains("display:", ignoreCase = true)) lines.add("[CSS] Propiedad display configurada")
+        if (clean.contains("border-radius", ignoreCase = true)) lines.add("[CSS] Bordes redondeados aplicados")
+        if (clean.contains("padding", ignoreCase = true)) lines.add("[CSS] Espaciado interno aplicado")
+    }
+
+    // SQL query preview summary
+    if (lang.equals("SQL", ignoreCase = true)) {
+        val tbl = Regex("""FROM\s+(\w+)""", RegexOption.IGNORE_CASE).find(clean)?.groupValues?.get(1)
+        if (clean.contains("SELECT", ignoreCase = true) && tbl != null) {
+            lines.add("[SQL] Consulta válida sobre la tabla '$tbl'")
+        }
+    }
+
+    // Simple Python range() loop preview
+    if (lang.equals("Python", ignoreCase = true)) {
+        val rangeMatch = Regex("""range\(\s*(\d+)\s*,\s*(\d+)\s*\)""").find(clean)
+        if (rangeMatch != null) {
+            val start = (rangeMatch.groupValues[1].toIntOrNull() ?: 1).coerceIn(0, 20)
+            val end = (rangeMatch.groupValues[2].toIntOrNull() ?: 1).coerceIn(start, start + 10)
+            lines.add("Secuencia: ${(start until end).joinToString(", ")}")
+        }
+    }
+
+    val missing = challenge.requiredTokens.filter { token -> !clean.contains(token, ignoreCase = lang.equals("SQL", ignoreCase = true)) }
     return if (missing.isEmpty()) {
         val rendered = if (lines.isEmpty()) "Código validado correctamente." else lines.joinToString("\n")
         "✓ ¡Desafío superado!\n\n$rendered\n\nRecompensa: +${challenge.xpReward} XP • +${challenge.coinsReward} monedas" to true

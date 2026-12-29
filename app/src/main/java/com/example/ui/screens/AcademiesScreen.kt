@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -67,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.MaestroVoicePreset
 import com.example.core.VexoraHeartsManager
 import com.example.core.rememberVexoraHearts
@@ -219,8 +221,12 @@ fun SubjectDetailScreen(
     onCompleteLesson: (lessonId: String, subjectId: String, xp: Int, coins: Int, isPython: Boolean, correctCount: Int, totalCount: Int) -> Unit,
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
+    onOpenFlashcards: (String) -> Unit = {},
     onAskTeacher: (subjectId: String, prompt: String) -> Unit = { _, _ -> },
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember(context) { com.example.core.VexoraVoicePrefs.ensureLoaded(context) }
+    val activeVoice by com.example.core.VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val subject = remember(subjectId) { AcademyContent.subjectById(subjectId) }
     val builtInLessons = remember(subjectId) { AcademyContent.lessonsForSubject(subjectId) }
     val extraLessons = remember(customLessons, subjectId) {
@@ -311,16 +317,25 @@ fun SubjectDetailScreen(
                                 )
                             } else {
                                 NeonGameButton(
-                                    text = "Prof. Vexor",
+                                    text = activeVoice.personaName,
                                     icon = Icons.Default.Psychology,
                                     startColor = VexoraViolet,
-                                    endColor = VexoraPurple,
+                                    endColor = activeVoice.accentColor,
                                     modifier = Modifier.weight(1f),
                                     testTag = "subject_teacher_button",
                                     onClick = { onAskTeacher(subject.id, "Soy estudiante de ${subject.name}. Dame una introducción motivadora y 3 consejos para dominarla.") },
                                 )
                             }
                         }
+                        NeonGameButton(
+                            text = "Flashcards Pro (${builtInLessons.size} tarjetas)",
+                            icon = androidx.compose.material.icons.Icons.Default.Style,
+                            startColor = com.example.ui.theme.VexoraSurface,
+                            endColor = subject.color,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "subject_flashcards_button",
+                            onClick = { onOpenFlashcards(subject.id) },
+                        )
                     }
                 }
             }
@@ -434,10 +449,10 @@ private fun InteractiveLessonPlayDialog(
         onAskTeacher("Estoy estudiando la lección '${lesson.title}' (${lesson.topic}). Mi pregunta por voz es: $spokenText")
     }
 
-    val currentNarration: Pair<String, String> = remember(lesson.id, phase, currentIndex, answered, showHint, correctCount) {
+    val currentNarration: Pair<String, String> = remember(lesson.id, phase, currentIndex, answered, showHint, correctCount, speaker.personaName) {
         when (phase) {
             LessonPhase.STUDY -> "${lesson.id}_study" to
-                "Hola, soy el profesor Vexor. Bienvenido a ${lesson.title}. ${lesson.content}. Cuando estés listo, toca Jugar Desafío para ganar tu experiencia."
+                "Hola, soy ${speaker.personaName}. Bienvenido a ${lesson.title}. ${lesson.content}. Cuando estés listo, toca Jugar Desafío para ganar tu experiencia."
             LessonPhase.PLAY -> {
                 val q = currentQ
                 when {
@@ -565,7 +580,7 @@ private fun InteractiveLessonPlayDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Mic,
-                                    contentDescription = "Hablar con Prof. Vexor",
+                                    contentDescription = "Hablar con ${speaker.personaName}",
                                     tint = if (voiceInput.isListening) VexoraRose else if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
                                 )
                             }
@@ -846,7 +861,7 @@ private fun InteractiveLessonPlayDialog(
                     TextButton(onClick = {
                         onAskTeacher("Explícame paso a paso y con ejemplos fáciles la lección '${lesson.title}' sobre ${lesson.topic}.")
                     }) {
-                        Text("Prof. Vexor", color = VexoraCyan)
+                        Text(speaker.personaName, color = speaker.preset.accentColor)
                     }
                 }
                 if (phase == LessonPhase.RESULT && !passed) {

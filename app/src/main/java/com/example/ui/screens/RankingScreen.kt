@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Code
@@ -73,6 +74,7 @@ fun RankingScreen(
     currentUserId: String,
     leaderboard: List<LeaderboardEntry>,
     studyRooms: List<StudyRoom>,
+    onBack: () -> Unit = {},
     onStartMathDuel: () -> Unit,
     onStartCodeDuel: () -> Unit,
     onCreateRoom: (title: String, subjectId: String, difficulty: String) -> Unit,
@@ -95,9 +97,15 @@ fun RankingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Clasificación y Retos", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
-                    Text("Compite con estudiantes de forma segura y únete a salas de aprendizaje.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("ranking_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al inicio", tint = VexoraTextPrimary)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                        Text("Clasificación y Retos", style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
+                        Text("Compite con estudiantes de forma segura y únete a salas de aprendizaje.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                    }
                 }
             }
             item {

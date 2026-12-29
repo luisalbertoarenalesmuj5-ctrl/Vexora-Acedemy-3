@@ -438,9 +438,9 @@ fun VexoraAiScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = if (msg.fromUser) "Tú" else "Prof. Vexor",
+                                        text = if (msg.fromUser) "Tú" else speaker.personaName,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (msg.fromUser) VexoraCyan else VexoraGold,
+                                        color = if (msg.fromUser) VexoraCyan else speaker.preset.accentColor,
                                     )
                                     if (!msg.fromUser && msg.text.isNotBlank() && ttsReady) {
                                         val isSpeakingThis = speakingMsgId == msg.id
@@ -559,7 +559,7 @@ fun VexoraAiScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mic,
-                            contentDescription = if (voiceInput.isListening) "Detener micrófono" else "Hablar con Prof. Vexor",
+                            contentDescription = if (voiceInput.isListening) "Detener micrófono" else "Hablar con ${speaker.personaName}",
                             tint = if (voiceInput.isListening) Color.White else if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
                         )
                     }
@@ -569,7 +569,7 @@ fun VexoraAiScreen(
                     onValueChange = { input = it },
                     placeholder = {
                         Text(
-                            "Pregúntale al Prof. Vexor sobre ${selectedSubject.shortName}...",
+                            "Pregúntale a ${speaker.personaName} sobre ${selectedSubject.shortName}...",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     },
@@ -632,7 +632,7 @@ fun VexoraAiScreen(
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(color = VexoraCyan)
-                        Text("El Prof. Vexor está redactando 5 preguntas nuevas de ${selectedSubject.name} ($selectedLevel).", color = VexoraTextSecondary)
+                        Text("${speaker.personaName} está redactando 5 preguntas nuevas de ${selectedSubject.name} ($selectedLevel).", color = VexoraTextSecondary)
                     }
                 },
                 confirmButton = {},
@@ -667,7 +667,7 @@ fun VexoraAiScreen(
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(color = VexoraCyan)
-                        Text("El Prof. Vexor está diseñando tu ejercicio.", color = VexoraTextSecondary)
+                        Text("${speaker.personaName} está diseñando tu ejercicio.", color = VexoraTextSecondary)
                     }
                 },
                 confirmButton = {},
@@ -699,7 +699,7 @@ fun VexoraAiScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AutoAwesome, null, tint = VexoraGold)
                         Spacer(Modifier.width(8.dp))
-                        Text("Reto del Prof. Vexor", color = VexoraGold)
+                        Text("Reto de ${speaker.personaName}", color = VexoraGold)
                     }
                 },
                 text = {
@@ -747,7 +747,7 @@ fun VexoraAiScreen(
                                 checked = true
                                 if (chosen == q.correctIndex && !rewarded) {
                                     rewarded = true
-                                    onEarnQuizReward(45, 30, "¡Reto del Prof. Vexor superado! +45 XP y +30 monedas")
+                                    onEarnQuizReward(45, 30, "¡Reto de ${speaker.personaName} superado! +45 XP y +30 monedas")
                                 }
                             },
                         )

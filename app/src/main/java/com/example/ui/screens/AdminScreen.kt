@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,12 +103,32 @@ fun AdminScreen(
             }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val openReports = reports.count { it.status == "open" }
+                    listOf(
+                        Triple("Estudiantes", "$totalStudents", VexoraCyan),
+                        Triple("Lecciones Extra", "${customLessons.size}", VexoraEmerald),
+                        Triple("Reportes", "$openReports", if (openReports > 0) VexoraRose else VexoraGold),
+                    ).forEach { (label, value, color) ->
+                        GlassCard(glowColor = color, modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(value, style = MaterialTheme.typography.titleLarge, color = color)
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Lecciones", "Anuncios", "Reportes").forEachIndexed { idx, label ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (tab == idx) VexoraPurple else VexoraSurface,
                             border = BorderStroke(1.dp, if (tab == idx) VexoraCyan else VexoraBorder),
-                            modifier = Modifier.weight(1f).clickable { tab = idx },
+                            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable { tab = idx },
                         ) {
                             Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
