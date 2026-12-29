@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -132,7 +133,7 @@ fun AcademiesHubScreen(
                             Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 XpProgressBar(progress, Modifier.weight(1f), subject.color, subject.accentColor)
-                                Text("$completed/${lessons.size}", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                                Text("$completed/${lessons.size} • ${AcademyContent.questionsForSubject(subject.id).size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
                             }
                         }
                     }
@@ -152,6 +153,7 @@ fun SubjectDetailScreen(
     onCompleteLesson: (lessonId: String, subjectId: String, xp: Int, coins: Int, isPython: Boolean) -> Unit,
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
+    onAskTeacher: (subjectId: String, prompt: String) -> Unit = { _, _ -> },
 ) {
     val subject = remember(subjectId) { AcademyContent.subjectById(subjectId) }
     val builtInLessons = remember(subjectId) { AcademyContent.lessonsForSubject(subjectId) }
@@ -221,7 +223,7 @@ fun SubjectDetailScreen(
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             NeonGameButton(
-                                text = "Hacer Examen",
+                                text = "Examen (${AcademyContent.questionsForSubject(subject.id).size})",
                                 icon = Icons.Default.Quiz,
                                 startColor = subject.color,
                                 endColor = subject.accentColor,
@@ -238,6 +240,16 @@ fun SubjectDetailScreen(
                                     modifier = Modifier.weight(1f),
                                     testTag = "subject_codelab_button",
                                     onClick = onOpenCodeLab,
+                                )
+                            } else {
+                                NeonGameButton(
+                                    text = "Prof. Vexor",
+                                    icon = Icons.Default.Psychology,
+                                    startColor = VexoraViolet,
+                                    endColor = VexoraPurple,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "subject_teacher_button",
+                                    onClick = { onAskTeacher(subject.id, "Soy estudiante de ${subject.name}. Dame una introducción motivadora y 3 consejos para dominarla.") },
                                 )
                             }
                         }
@@ -310,8 +322,16 @@ fun SubjectDetailScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { activeLesson = null }) {
-                    Text("Cerrar", color = VexoraTextSecondary)
+                Row {
+                    TextButton(onClick = {
+                        onAskTeacher(lesson.subjectId, "Explícame con ejemplos fáciles la lección '${lesson.title}' sobre ${lesson.topic}.")
+                        activeLesson = null
+                    }) {
+                        Text("Prof. Vexor", color = VexoraCyan)
+                    }
+                    TextButton(onClick = { activeLesson = null }) {
+                        Text("Cerrar", color = VexoraTextSecondary)
+                    }
                 }
             },
         )

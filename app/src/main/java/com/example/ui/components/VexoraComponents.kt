@@ -701,4 +701,102 @@ fun StatsTopPills(coins: Long, gems: Long, streakDays: Long, onShopClick: () -> 
     }
 }
 
+@Composable
+fun VirtualTeacherAvatar(
+    modifier: Modifier = Modifier,
+    size: Dp = 64.dp,
+    isActive: Boolean = false,
+) {
+    val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_maestro_virtual) else null
+    val infinite = rememberInfiniteTransition(label = "teacher_aura")
+    val glow by infinite.animateFloat(
+        initialValue = if (isActive) 0.7f else 0.45f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(if (isActive) 750 else 1800), RepeatMode.Reverse),
+        label = "teacher_glow",
+    )
+    val scale = if (isActive) 1.04f else 1.0f
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = if (isActive) 16.dp else 10.dp,
+                shape = CircleShape,
+                ambientColor = VexoraCyan.copy(alpha = glow),
+                spotColor = VexoraGold.copy(alpha = glow),
+            )
+            .clip(CircleShape)
+            .background(Color(0xFF050C24))
+            .border(
+                width = if (isActive) 3.dp else 2.2.dp,
+                brush = Brush.linearGradient(
+                    if (isActive) listOf(VexoraGoldLight, VexoraCyan, VexoraPurple)
+                    else listOf(VexoraCyan.copy(alpha = glow), VexoraGold.copy(alpha = glow), VexoraPurple.copy(alpha = glow))
+                ),
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = R.drawable.img_maestro_virtual,
+            contentDescription = "Profesor Vexor, Maestro Virtual",
+            placeholder = previewPainter,
+            error = previewPainter,
+            modifier = Modifier.fillMaxSize().then(if (scale != 1f) Modifier else Modifier),
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+fun formatAiMarkdown(raw: String, boldColor: Color, codeColor: Color): androidx.compose.ui.text.AnnotatedString {
+    return androidx.compose.ui.text.buildAnnotatedString {
+        var i = 0
+        while (i < raw.length) {
+            when {
+                raw.startsWith("**", i) -> {
+                    val end = raw.indexOf("**", i + 2)
+                    if (end > i + 2) {
+                        val startPos = length
+                        append(raw.substring(i + 2, end))
+                        addStyle(
+                            androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.ExtraBold, color = boldColor),
+                            startPos,
+                            length,
+                        )
+                        i = end + 2
+                    } else {
+                        append(raw[i])
+                        i++
+                    }
+                }
+                raw[i] == '`' -> {
+                    val end = raw.indexOf('`', i + 1)
+                    if (end > i + 1) {
+                        val startPos = length
+                        append(" ${raw.substring(i + 1, end)} ")
+                        addStyle(
+                            androidx.compose.ui.text.SpanStyle(
+                                color = codeColor,
+                                background = Color(0xFF0A1433),
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            startPos,
+                            length,
+                        )
+                        i = end + 1
+                    } else {
+                        append(raw[i])
+                        i++
+                    }
+                }
+                else -> {
+                    append(raw[i])
+                    i++
+                }
+            }
+        }
+    }
+}
+
 fun formatNumber(value: Long): String = String.format("%,d", value)

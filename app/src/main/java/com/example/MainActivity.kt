@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
@@ -92,6 +93,8 @@ import com.example.ui.theme.VexoraSurface
 import com.example.ui.theme.VexoraTextMuted
 import com.example.ui.theme.VexoraTextPrimary
 import com.example.ui.theme.VexoraVoid
+import com.example.data.AcademyContent
+import com.example.viewmodel.AiExamState
 import com.example.viewmodel.VexoraAiViewModel
 import com.example.viewmodel.VexoraViewModel
 import com.google.firebase.Firebase
@@ -216,10 +219,11 @@ private fun VexoraAuthenticatedApp(
             NavTab(Routes.HOME, "Inicio", Icons.Default.Home),
             NavTab(Routes.ACADEMIES, "Academias", Icons.Default.School),
             NavTab(Routes.WORLD, "Mundo", Icons.Default.Public),
-            NavTab(Routes.AI, "Vexora AI", Icons.Default.AutoAwesome),
+            NavTab(Routes.AI, "Maestro", Icons.Default.Psychology),
             NavTab(Routes.PROFILE, "Perfil", Icons.Default.Person),
         )
     }
+    val aiExamState by aiViewModel.aiExamState.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
     val leaderboard = (leaderboardState as? UiState.Success)?.data.orEmpty()
@@ -345,6 +349,7 @@ private fun VexoraAuthenticatedApp(
                                         onOpenRanking = { navController.navigate(Routes.RANKING) },
                                         onOpenShop = { navController.navigate(Routes.SHOP) },
                                         onOpenAi = { navController.navigate(Routes.AI) },
+                                        onOpenExams = { navController.navigate("exam/all") },
                                         onOpenProfile = { navController.navigate(Routes.PROFILE) },
                                         onOpenAdmin = { navController.navigate(Routes.ADMIN) },
                                         onClaimDailyReward = { vexoraViewModel.claimDailyReward() },
@@ -371,6 +376,11 @@ private fun VexoraAuthenticatedApp(
                                         onCompleteLesson = vexoraViewModel::completeLesson,
                                         onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
                                         onOpenExam = { id -> navController.navigate("exam/$id") },
+                                        onAskTeacher = { subjectId, prompt ->
+                                            aiViewModel.setSubject(subjectId)
+                                            pendingAiPrompt = prompt
+                                            navController.navigate(Routes.AI)
+                                        },
                                     )
                                 }
                                 composable(Routes.CODELAB) {
@@ -396,9 +406,23 @@ private fun VexoraAuthenticatedApp(
                                     arguments = listOf(navArgument("subjectId") { type = NavType.StringType }),
                                 ) { entry ->
                                     val sid = entry.arguments?.getString("subjectId") ?: "all"
+                                    val readyAi = aiExamState as? AiExamState.Ready
                                     ExamScreen(
                                         subjectId = sid,
                                         customQuestions = customQuestions,
+                                        preloadedAiQuestions = if (readyAi != null && readyAi.subjectId == sid) readyAi.questions else null,
+                                        onClearPreloadedAi = { aiViewModel.clearAiExam() },
+                                        isGeneratingAiExam = aiExamState is AiExamState.Loading,
+                                        aiExamError = (aiExamState as? AiExamState.Error)?.message,
+                                        onRequestAiExam = { diff ->
+                                            val name = if (sid == "all") "Cultura General y Academias Vexora" else AcademyContent.subjectById(sid).name
+                                            aiViewModel.generateAiExam(sid, name, diff)
+                                        },
+                                        onAskTeacher = { prompt ->
+                                            if (sid != "all") aiViewModel.setSubject(sid)
+                                            pendingAiPrompt = prompt
+                                            navController.navigate(Routes.AI)
+                                        },
                                         onBack = { navController.popBackStack() },
                                         onFinishExam = vexoraViewModel::recordExamResult,
                                     )
@@ -408,6 +432,9 @@ private fun VexoraAuthenticatedApp(
                                         aiViewModel = aiViewModel,
                                         initialPrompt = pendingAiPrompt,
                                         onConsumeInitialPrompt = { pendingAiPrompt = null },
+                                        onStartAiExam = { targetSubjectId ->
+                                            navController.navigate("exam/$targetSubjectId")
+                                        },
                                     )
                                 }
                                 composable(Routes.RANKING) {

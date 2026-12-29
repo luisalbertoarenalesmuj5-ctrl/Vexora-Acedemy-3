@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +58,8 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.RadialLevelRing
 import com.example.ui.components.StatsTopPills
-import com.example.ui.components.VexoraAiRobotMascot
 import com.example.ui.components.VexoraLogoBadge
+import com.example.ui.components.VirtualTeacherAvatar
 import com.example.ui.components.XpProgressBar
 import com.example.ui.components.formatNumber
 import com.example.ui.components.subjectIcon
@@ -91,6 +92,7 @@ fun HomeScreen(
     onOpenRanking: () -> Unit,
     onOpenShop: () -> Unit,
     onOpenAi: () -> Unit,
+    onOpenExams: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onOpenAdmin: () -> Unit,
     onClaimDailyReward: () -> Unit,
@@ -414,6 +416,46 @@ fun HomeScreen(
                 }
             }
 
+            // 5.5 Exámenes Pro Banner (70+ questions + AI generator)
+            item {
+                GlassCard(glowColor = VexoraPurple, cornerRadius = 22.dp, onClick = onOpenExams) {
+                    Row(
+                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Brush.linearGradient(listOf(VexoraViolet, VexoraCyan))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.Quiz, "Centro de Exámenes", tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "Centro de Exámenes Pro",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = VexoraGold,
+                            )
+                            Text(
+                                text = "${AcademyContent.questions.size} preguntas • 7 academias • ${profile.examsCompleted} hechos",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextSecondary,
+                            )
+                        }
+                        NeonGameButton(
+                            text = "Practicar »",
+                            startColor = VexoraViolet,
+                            endColor = VexoraPurple,
+                            testTag = "home_exams_button",
+                            onClick = onOpenExams,
+                        )
+                    }
+                }
+            }
+
             // 6. Progress + Daily Reward row
             item {
                 Row(
@@ -518,17 +560,17 @@ fun HomeScreen(
                         }
                     }
 
-                    GlassCard(glowColor = VexoraPurple, modifier = Modifier.weight(1f), onClick = onOpenAi) {
+                    GlassCard(glowColor = VexoraCyan, modifier = Modifier.weight(1f), onClick = onOpenAi) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("VEXORA AI", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraCyan)
-                            VexoraAiRobotMascot(size = 76.dp)
-                            Text("Tu tutor inteligente", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary, textAlign = TextAlign.Center)
+                            Text("Prof. Vexor", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraGold)
+                            VirtualTeacherAvatar(size = 76.dp, isActive = true)
+                            Text("Maestro Virtual • Voz IA", style = MaterialTheme.typography.labelSmall, color = VexoraCyan, textAlign = TextAlign.Center)
                             NeonGameButton(
-                                text = "Preguntar »",
+                                text = "Entrar a Clase »",
                                 startColor = VexoraViolet,
                                 endColor = VexoraPurple,
                                 modifier = Modifier.fillMaxWidth(),

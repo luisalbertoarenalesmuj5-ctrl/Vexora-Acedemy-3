@@ -8,7 +8,6 @@ import com.example.model.LessonContent
 import com.example.model.LevelCalculator
 import com.example.model.MissionItem
 import com.example.model.MissionPeriod
-import com.example.model.QuestionType
 import com.example.model.ShopCategory
 import com.example.model.ShopItem
 import com.example.model.WorldZone
@@ -151,32 +150,7 @@ object AcademyContent {
         LessonContent("tech_2", "tecnologia", "Ciberseguridad e Inteligencia Artificial", "Ciberseguridad", "Protege tus cuentas y aprende cómo piensan los modelos de IA.", "Usa contraseñas únicas y autenticación en dos pasos (2FA). Nunca compartas tus claves ni datos personales en enlaces sospechosos (phishing).", listOf("Activa siempre 2FA en tus cuentas", "Desconfía de correos urgentes (phishing)", "La IA aprende patrones a partir de datos"), "Avanzado", 190, 130),
     )
 
-    val questions: List<InteractiveQuestion> = listOf(
-        // Programación
-        InteractiveQuestion("q_prog_1", "programacion", "¿Qué etiqueta HTML crea el título principal más grande?", QuestionType.MULTIPLE_CHOICE, listOf("<p>", "<h1>", "<div>", "<title>"), 1, explanation = "<h1> representa el encabezado de nivel 1, el más importante y grande por defecto en HTML.", hint = "Significa Heading 1."),
-        InteractiveQuestion("q_prog_2", "programacion", "En Python, la indentación (espacios al inicio) define bloques de código.", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "A diferencia de Java o C++ que usan llaves {}, Python usa indentación obligatoria para delimitar bloques.", hint = "¿Python usa llaves o espacios?"),
-        InteractiveQuestion("q_prog_3", "programacion", "Escribe la palabra clave de Python usada para definir una función:", QuestionType.WRITTEN, correctText = "def", explanation = "En Python usamos 'def nombre_funcion():' para crear funciones reutilizables.", hint = "Son las primeras 3 letras de 'definir'."),
-        // Matemáticas
-        InteractiveQuestion("q_math_1", "matematicas", "¿Cuál es el valor de x en la ecuación 2x + 6 = 14?", QuestionType.MULTIPLE_CHOICE, listOf("x = 3", "x = 4", "x = 5", "x = 8"), 1, explanation = "Restamos 6 en ambos lados: 2x = 8. Luego dividimos entre 2: x = 4. Comprobación: 2(4)+6 = 14.", hint = "Primero pasa el +6 restando al otro lado."),
-        InteractiveQuestion("q_math_2", "matematicas", "¿Cuánto es el 25% de 200?", QuestionType.MULTIPLE_CHOICE, listOf("25", "40", "50", "75"), 2, explanation = "25% equivale a 1/4. Dividir 200 entre 4 nos da 50.", hint = "25% es la cuarta parte del total."),
-        InteractiveQuestion("q_math_3", "matematicas", "En un triángulo rectángulo con catetos 3 y 4, la hipotenusa mide 5.", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "Por Pitágoras: 3² + 4² = 9 + 16 = 25, y la raíz cuadrada de 25 es 5.", hint = "Usa a² + b² = c²."),
-        InteractiveQuestion("q_math_4", "matematicas", "Escribe el resultado de 12 × 8:", QuestionType.WRITTEN, correctText = "96", explanation = "12 × 8 = (10 × 8) + (2 × 8) = 80 + 16 = 96.", hint = "10 × 8 = 80, súmale 16."),
-        // Comunicación
-        InteractiveQuestion("q_lang_1", "comunicacion", "¿Cuál palabra es esdrújula y SIEMPRE lleva tilde?", QuestionType.MULTIPLE_CHOICE, listOf("Canción", "Árbol", "Música", "Reloj"), 2, explanation = "Mú-si-ca tiene la sílaba tónica en la antepenúltima posición, por lo que es esdrújula y siempre se tilda.", hint = "Cuenta las sílabas desde el final: 3ra posición."),
-        InteractiveQuestion("q_lang_2", "comunicacion", "Un antónimo de 'valiente' es 'cobarde'.", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "Los antónimos expresan significados opuestos; valiente y cobarde son opuestos.", hint = "Antónimo = contrario."),
-        // Ciencias Naturales
-        InteractiveQuestion("q_sci_1", "ciencias_naturales", "¿Cuál es la fórmula química del agua?", QuestionType.MULTIPLE_CHOICE, listOf("CO₂", "H₂O", "O₂", "NaCl"), 1, explanation = "El agua está formada por 2 átomos de hidrógeno (H) y 1 de oxígeno (O): H₂O.", hint = "Dos hidrógenos y un oxígeno."),
-        InteractiveQuestion("q_sci_2", "ciencias_naturales", "Las mitocondrias producen la energía celular (ATP).", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "Las mitocondrias actúan como las centrales energéticas de la célula.", hint = "Son llamadas las 'fábricas de energía'."),
-        // Ciencias Sociales
-        InteractiveQuestion("q_soc_1", "ciencias_sociales", "¿Qué civilización antigua inventó el concepto matemático del cero?", QuestionType.MULTIPLE_CHOICE, listOf("Griegos", "Romanos", "Mayas", "Vikingos"), 2, explanation = "La civilización maya desarrolló un sistema vigesimal posicional que incluía el cero mucho antes que Europa.", hint = "Es una gran civilización de Mesoamérica y Guatemala."),
-        InteractiveQuestion("q_soc_2", "ciencias_sociales", "La independencia de Guatemala se proclamó el 15 de septiembre de 1821.", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "El 15 de septiembre de 1821 se firmó el Acta de Independencia de Centroamérica en la Ciudad de Guatemala.", hint = "Septiembre de 1821."),
-        // Inglés
-        InteractiveQuestion("q_eng_1", "ingles", "¿Cómo se dice 'Ella estudia todos los días' en inglés?", QuestionType.MULTIPLE_CHOICE, listOf("She study every day", "She studies every day", "She studying every day", "She is study every day"), 1, explanation = "En presente simple con he/she/it, los verbos terminados en consonante + y cambian a -ies: studies.", hint = "Tercera persona singular en presente simple."),
-        InteractiveQuestion("q_eng_2", "ingles", "Escribe la traducción al inglés de 'conocimiento':", QuestionType.WRITTEN, correctText = "knowledge", explanation = "'Knowledge' significa conocimiento y su letra 'k' inicial es silenciosa al pronunciar.", hint = "Empieza con K y termina con -edge."),
-        // Tecnología
-        InteractiveQuestion("q_tech_1", "tecnologia", "¿Qué componente es la memoria temporal rápida de una computadora?", QuestionType.MULTIPLE_CHOICE, listOf("Disco duro", "RAM", "Monitor", "Fuente de poder"), 1, explanation = "La memoria RAM guarda temporalmente los datos de los programas activos para acceso ultrarrápido.", hint = "Random Access Memory."),
-        InteractiveQuestion("q_tech_2", "tecnologia", "Activar la autenticación en dos pasos (2FA) aumenta la ciberseguridad.", QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0, explanation = "Incluso si alguien obtiene tu contraseña, necesitará el segundo factor para entrar.", hint = "Dos capas de protección siempre ayudan."),
-    )
+    val questions: List<InteractiveQuestion> = ExamBank.allQuestions
 
     val codeChallenges: List<CodeChallenge> = listOf(
         CodeChallenge(

@@ -35,15 +35,23 @@ private val TRANSIENT_PHRASES = listOf(
     "quota", "rate limit", "too many requests", "deadline exceeded",
 )
 
+enum class TeacherMode(val label: String, val instruction: String) {
+    EXPLICAR("Explicar", "Explica paso a paso de forma clara, visual y con un ejemplo concreto."),
+    SOCRATICO("Socrático", "Guía al estudiante haciendo preguntas cortas para que descubra la respuesta por sí mismo."),
+    RESUMEN("Resumen", "Entrega un resumen ultra conciso en viñetas con las ideas clave para memorizar rápido."),
+    CORREGIR("Corregir", "Revisa lo que escribió el estudiante, señala el error exacto y muestra la versión corregida."),
+    PRACTICA("Reto", "Explica brevemente y propón al final 1 ejercicio práctico para comprobar comprensión."),
+}
+
 class VexoraAiRepository {
 
     private val systemPrompt = content {
         text(
-            "Eres VEXORA AI, el tutor inteligente oficial de VEXORA ACADEMY. " +
-                "Respondes siempre en español claro, motivador y paso a paso. " +
-                "Ayudas a estudiantes con matemáticas (explicando cada paso), programación (corrigiendo errores y explicando código), " +
-                "gramática, ciencias, historia (incluyendo Guatemala) e inglés. " +
-                "Adapta tu explicación al nivel indicado por el estudiante. Usa respuestas bien estructuradas y breves."
+            "Eres el Profesor Vexor, el Maestro Virtual oficial de VEXORA ACADEMY. " +
+                "Hablas en español natural, cercano, motivador y profesional. " +
+                "Dominas matemáticas, programación (HTML, CSS, JS, Python, Java, C++, SQL), " +
+                "comunicación y lenguaje, ciencias naturales, ciencias sociales (incluida historia de Guatemala), inglés y tecnología. " +
+                "Usa formato claro con viñetas, negritas (**clave**) y ejemplos cortos cuando ayuden."
         )
     }
 
@@ -76,6 +84,15 @@ class VexoraAiRepository {
         )
     )
 
+    private val examSchema = Schema.obj(
+        properties = mapOf(
+            "questions" to Schema.array(
+                items = quizSchema,
+                description = "Lista exacta de 5 preguntas educativas variadas"
+            )
+        )
+    )
+
     private fun createQuizModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
@@ -89,12 +106,33 @@ class VexoraAiRepository {
             }
         )
 
+    private fun createExamModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = examSchema
+                maxOutputTokens = 8192
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            }
+        )
+
     private val primaryQuizModel by lazy {
         createQuizModel("gemini-4-hydrogen", ThinkingLevel.LOW)
     }
 
     private val fallbackQuizModel by lazy {
         createQuizModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+    }
+
+    private val primaryExamModel by lazy {
+        createExamModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+    }
+
+    private val fallbackExamModel by lazy {
+        createExamModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
     }
 
     private fun isTransientFailure(e: Exception): Boolean {
@@ -130,9 +168,11 @@ class VexoraAiRepository {
         history: List<Content>,
         userMessage: String,
         studentLevelLabel: String,
+        teacherMode: TeacherMode = TeacherMode.EXPLICAR,
+        subjectName: String = "General",
         onPartial: (String) -> Unit,
     ): String {
-        val adaptedMessage = "[Nivel del estudiante: $studentLevelLabel]\n$userMessage"
+        val adaptedMessage = "[Materia: $subjectName | Nivel: $studentLevelLabel | Modo pedagógico: ${teacherMode.label} — ${teacherMode.instruction}]\n$userMessage"
         return runWithFallback(primaryChatModel, fallbackChatModel) { model ->
             val chat = model.startChat(history = history)
             val buffer = StringBuilder()
@@ -160,8 +200,38 @@ class VexoraAiRepository {
             }
             buffer.toString()
         }
-        require(jsonText.isNotBlank()) { "VEXORA AI devolvió una respuesta vacía." }
-        val json = JSONObject(jsonText)
+        require(jsonText.isNotBlank()) { "El Maestro Virtual devolvió una respuesta vacía." }
+        return parseQuestion(JSONObject(jsonText), subjectId, difficulty)
+    }
+
+    suspend fun generateAiExam(
+        subjectId: String,
+        subjectName: String,
+        difficulty: String,
+        count: Int = 5,
+    ): List<InteractiveQuestion> {
+        val prompt = "Genera exactamente $count preguntas educativas variadas de opción múltiple en español sobre '$subjectName' con dificultad '$difficulty'. " +
+            "No repitas temas. Cada pregunta debe tener 4 opciones claras, correctIndex (0-3), una pista útil y una explicación paso a paso."
+        val jsonText = runWithFallback(primaryExamModel, fallbackExamModel) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                buffer.append(chunk.text.orEmpty())
+            }
+            buffer.toString()
+        }
+        require(jsonText.isNotBlank()) { "El Maestro Virtual devolvió un examen vacío." }
+        val root = JSONObject(jsonText)
+        val arr = root.getJSONArray("questions")
+        return (0 until arr.length()).map { idx ->
+            parseQuestion(arr.getJSONObject(idx), subjectId, difficulty)
+        }
+    }
+
+    private fun parseQuestion(
+        json: JSONObject,
+        subjectId: String,
+        difficulty: String,
+    ): InteractiveQuestion {
         val optionsArr = json.getJSONArray("options")
         val options = (0 until optionsArr.length()).map { optionsArr.getString(it) }
         return InteractiveQuestion(
