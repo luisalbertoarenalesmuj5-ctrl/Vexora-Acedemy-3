@@ -399,6 +399,8 @@ private fun VexoraAuthenticatedApp(
                                         profile = activeProfile,
                                         onEnterZoneSubject = { id -> navController.navigate("subject/$id") },
                                         onStartZoneExam = { id -> navController.navigate("exam/$id") },
+                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
+                                        onOpenAi = { navController.navigate(Routes.AI) },
                                     )
                                 }
                                 composable(
@@ -434,6 +436,9 @@ private fun VexoraAuthenticatedApp(
                                         onConsumeInitialPrompt = { pendingAiPrompt = null },
                                         onStartAiExam = { targetSubjectId ->
                                             navController.navigate("exam/$targetSubjectId")
+                                        },
+                                        onEarnQuizReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
                                         },
                                     )
                                 }

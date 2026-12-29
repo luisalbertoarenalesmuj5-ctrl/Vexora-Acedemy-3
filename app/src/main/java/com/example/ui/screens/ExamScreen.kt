@@ -393,8 +393,8 @@ fun ExamScreen(
                         pct >= 60 -> "B NOTABLE" to VexoraCyan
                         else -> "C EN PROGRESO" to VexoraOrange
                     }
-                    val xp = (score * 60 + maxCombo * 15 + 40).coerceAtLeast(40)
-                    val coins = (score * 45 + maxCombo * 10 + 30).coerceAtLeast(30)
+                    val xp = if (score <= 0) 0 else (score * 60 + if (pct >= 60) 50 else 0)
+                    val coins = if (score <= 0) 0 else (score * 45 + if (pct >= 60) 35 else 0)
 
                     GlassCard(glowColor = gradeColor, cornerRadius = 26.dp) {
                         Column(
@@ -446,9 +446,11 @@ fun ExamScreen(
                             }
 
                             Text(
-                                text = "También ganaste +$coins monedas virtuales.",
+                                text = if (score <= 0) "0 aciertos: no se otorgó XP. ¡Repasa y vuelve a intentarlo!"
+                                else if (pct >= 60) "¡Aprobado con bono! También ganaste +$coins monedas virtuales."
+                                else "Ganaste +$coins monedas por tus aciertos. ¡Llega al 60% para el bono!",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = VexoraEmerald,
+                                color = if (pct >= 60) VexoraEmerald else VexoraOrange,
                                 textAlign = TextAlign.Center,
                             )
 

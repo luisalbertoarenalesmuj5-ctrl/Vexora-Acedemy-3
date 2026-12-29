@@ -1,12 +1,9 @@
 package com.example.ui.screens
 
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,12 +21,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
@@ -43,8 +43,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,11 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.rememberVexoraSpeaker
+import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
 import com.example.data.TeacherMode
 import com.example.ui.components.GlassCard
@@ -81,7 +83,6 @@ import com.example.ui.theme.VexoraVoid
 import com.example.viewmodel.AiExamState
 import com.example.viewmodel.AiQuizState
 import com.example.viewmodel.VexoraAiViewModel
-import java.util.Locale
 
 @Composable
 fun VexoraAiScreen(
@@ -89,11 +90,12 @@ fun VexoraAiScreen(
     initialPrompt: String? = null,
     onConsumeInitialPrompt: () -> Unit = {},
     onStartAiExam: (subjectId: String) -> Unit = {},
+    onEarnQuizReward: (xp: Int, coins: Int, message: String) -> Unit = { _, _, _ -> },
 ) {
-    val context = LocalContext.current
     val messages by aiViewModel.messages.collectAsStateWithLifecycle()
     val isStreaming by aiViewModel.isStreaming.collectAsStateWithLifecycle()
     val errorMsg by aiViewModel.errorMessage.collectAsStateWithLifecycle()
+    val canRetryLast by aiViewModel.canRetryLast.collectAsStateWithLifecycle()
     val selectedLevel by aiViewModel.selectedLevel.collectAsStateWithLifecycle()
     val teacherMode by aiViewModel.teacherMode.collectAsStateWithLifecycle()
     val selectedSubjectId by aiViewModel.selectedSubjectId.collectAsStateWithLifecycle()
@@ -102,56 +104,32 @@ fun VexoraAiScreen(
 
     val selectedSubject = remember(selectedSubjectId) { AcademyContent.subjectById(selectedSubjectId) }
     var input by remember { mutableStateOf("") }
-    var autoSpeak by remember { mutableStateOf(false) }
-    var speakingMsgId by remember { mutableStateOf<String?>(null) }
-    var ttsReady by remember { mutableStateOf(false) }
+    // Virtual Maestro voice is always enabled by default
+    var autoSpeak by remember { mutableStateOf(true) }
     var lastSpokenMsgId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
 
-    // Real on-device Spanish Text-to-Speech (zero permissions required)
-    var ttsInstance by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val res = engine?.setLanguage(Locale.forLanguageTag("es-GT"))
-                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine?.setLanguage(Locale.forLanguageTag("es-ES"))
-                }
-                engine?.setSpeechRate(1.0f)
-                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {
-                        speakingMsgId = utteranceId
-                    }
-                    override fun onDone(utteranceId: String?) {
-                        if (speakingMsgId == utteranceId) speakingMsgId = null
-                    }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        if (speakingMsgId == utteranceId) speakingMsgId = null
-                    }
-                })
-                ttsReady = true
-            }
-        }
-        ttsInstance = engine
-        onDispose {
-            engine?.stop()
-            engine?.shutdown()
-            ttsInstance = null
+    val speaker = rememberVexoraSpeaker()
+    val ttsReady = speaker.isReady
+    val speakingMsgId = speaker.speakingId
+
+    val voiceInput = rememberVexoraVoiceInput { spokenText ->
+        input = spokenText
+        if (!isStreaming) {
+            input = ""
+            aiViewModel.sendMessage(spokenText)
         }
     }
 
     fun speakText(msgId: String, raw: String) {
-        val engine = ttsInstance ?: return
-        if (!ttsReady) return
-        val clean = raw.replace("**", "").replace("`", "").replace("#", "")
-        if (speakingMsgId == msgId) {
-            engine.stop()
-            speakingMsgId = null
-        } else {
-            engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, msgId)
-        }
+        speaker.speak(msgId, raw)
+    }
+
+    fun submitInput() {
+        val toSend = input.trim()
+        if (toSend.isBlank() || isStreaming) return
+        input = ""
+        aiViewModel.sendMessage(toSend)
     }
 
     LaunchedEffect(initialPrompt) {
@@ -170,7 +148,7 @@ fun VexoraAiScreen(
     // Auto-read newest completed Prof. Vexor reply when voice mode is active
     LaunchedEffect(isStreaming, autoSpeak, messages.lastOrNull()?.id) {
         val last = messages.lastOrNull()
-        if (autoSpeak && !isStreaming && last != null && !last.fromUser && last.text.isNotBlank() && last.id != lastSpokenMsgId && last.id.startsWith("welcome").not()) {
+        if (autoSpeak && !isStreaming && last != null && !last.fromUser && last.text.isNotBlank() && last.id != lastSpokenMsgId && !last.id.startsWith("welcome")) {
             lastSpokenMsgId = last.id
             speakText(last.id, last.text)
         }
@@ -264,32 +242,31 @@ fun VexoraAiScreen(
                                 }
                             }
                             Text(
-                                text = "Maestro Virtual • ${selectedSubject.shortName} • $selectedLevel",
+                                text = "Maestro Virtual • ${selectedSubject.shortName} • $selectedLevel" + if (!ttsReady) " • Sin voz ES" else "",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                             )
                         }
                         IconButton(
                             onClick = {
-                                autoSpeak = !autoSpeak
-                                if (!autoSpeak) {
-                                    ttsInstance?.stop()
-                                    speakingMsgId = null
+                                if (speaker.isSpeaking) {
+                                    speaker.stop()
+                                } else {
+                                    val last = messages.lastOrNull { !it.fromUser && it.text.isNotBlank() }
+                                    if (last != null) speaker.speak(last.id, last.text)
                                 }
                             },
                             modifier = Modifier.testTag("teacher_voice_toggle"),
                         ) {
                             Icon(
-                                imageVector = if (autoSpeak) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                                contentDescription = if (autoSpeak) "Silenciar voz automática" else "Activar voz automática",
-                                tint = if (autoSpeak) VexoraEmerald else VexoraTextSecondary,
+                                imageVector = if (autoSpeak && ttsReady) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = "Voz del Maestro siempre activa",
+                                tint = if (ttsReady) VexoraEmerald else VexoraTextSecondary,
                             )
                         }
                         IconButton(
-                            enabled = !isStreaming,
                             onClick = {
-                                ttsInstance?.stop()
-                                speakingMsgId = null
+                                speaker.stop()
                                 aiViewModel.resetChat()
                             },
                             modifier = Modifier.testTag("teacher_reset_button"),
@@ -300,7 +277,7 @@ fun VexoraAiScreen(
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonGameButton(
-                            text = "Reto Rápido",
+                            text = "Reto (+45 XP)",
                             icon = Icons.Default.AutoAwesome,
                             startColor = VexoraViolet,
                             endColor = VexoraPurple,
@@ -330,7 +307,7 @@ fun VexoraAiScreen(
                         shape = RoundedCornerShape(50),
                         color = if (active) VexoraGold.copy(alpha = 0.24f) else VexoraSurface,
                         border = BorderStroke(1.dp, if (active) VexoraGold else VexoraBorder),
-                        modifier = Modifier.clickable { aiViewModel.setTeacherMode(mode) },
+                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setTeacherMode(mode) },
                     ) {
                         Text(
                             text = mode.label,
@@ -350,7 +327,7 @@ fun VexoraAiScreen(
                         shape = RoundedCornerShape(50),
                         color = if (active) VexoraCyan.copy(alpha = 0.25f) else VexoraSurface,
                         border = BorderStroke(1.dp, if (active) VexoraCyan else VexoraBorder),
-                        modifier = Modifier.clickable { aiViewModel.setDifficulty(lvl) },
+                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setDifficulty(lvl) },
                     ) {
                         Text(
                             text = lvl,
@@ -366,7 +343,7 @@ fun VexoraAiScreen(
                         shape = RoundedCornerShape(50),
                         color = if (active) subject.color.copy(alpha = 0.32f) else VexoraSurface,
                         border = BorderStroke(1.dp, if (active) subject.color else VexoraBorder),
-                        modifier = Modifier.clickable { aiViewModel.setSubject(subject.id) },
+                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setSubject(subject.id) },
                     ) {
                         Text(
                             text = subject.shortName,
@@ -426,8 +403,9 @@ fun VexoraAiScreen(
                                             shape = CircleShape,
                                             color = (if (isSpeakingThis) VexoraGold else VexoraCyan).copy(alpha = 0.16f),
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .clickable { speakText(msg.id, msg.text) }
-                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Icon(
@@ -473,7 +451,7 @@ fun VexoraAiScreen(
                         shape = RoundedCornerShape(50),
                         color = selectedSubject.color.copy(alpha = 0.22f),
                         border = BorderStroke(1.dp, selectedSubject.color.copy(alpha = 0.65f)),
-                        modifier = Modifier.clickable(enabled = !isStreaming) { aiViewModel.sendMessage(prompt) },
+                        modifier = Modifier.minimumInteractiveComponentSize().clickable(enabled = !isStreaming) { aiViewModel.sendMessage(prompt) },
                     ) {
                         Text(
                             text = prompt,
@@ -486,24 +464,61 @@ fun VexoraAiScreen(
             }
 
             if (errorMsg != null) {
-                Surface(color = VexoraRose.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp)) {
+                Surface(color = VexoraRose.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, VexoraRose.copy(alpha = 0.5f))) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(errorMsg!!, color = VexoraRose, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (canRetryLast) {
+                            TextButton(onClick = { aiViewModel.retryLastMessage() }) {
+                                Text("Reintentar", color = VexoraCyan)
+                            }
+                        }
                         TextButton(onClick = { aiViewModel.clearError() }) { Text("OK", color = VexoraRose) }
                     }
                 }
             }
 
-            // Input bar
+            if (!voiceInput.statusMessage.isNullOrBlank()) {
+                Text(
+                    text = voiceInput.statusMessage!!,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            // Input bar with Voice Mic + Keyboard Send + Stop Streaming button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (voiceInput.isListening) VexoraRose else if (voiceInput.hasPermission) VexoraEmerald.copy(alpha = 0.25f) else VexoraSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (voiceInput.isListening) VexoraGold else if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                    ),
+                    modifier = Modifier.size(52.dp),
+                ) {
+                    IconButton(
+                        modifier = Modifier.testTag("ai_voice_mic_button"),
+                        onClick = {
+                            speaker.stop()
+                            voiceInput.toggleListening()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = if (voiceInput.isListening) "Detener micrófono" else "Hablar con Prof. Vexor",
+                            tint = if (voiceInput.isListening) Color.White else if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
@@ -515,6 +530,8 @@ fun VexoraAiScreen(
                     },
                     modifier = Modifier.weight(1f).testTag("ai_input_field"),
                     maxLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submitInput() }),
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = VexoraCyan,
@@ -527,20 +544,33 @@ fun VexoraAiScreen(
                 )
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isStreaming || input.isBlank()) VexoraSurface else VexoraPurple,
-                    border = BorderStroke(1.dp, if (isStreaming || input.isBlank()) VexoraBorder else VexoraCyan),
+                    color = when {
+                        isStreaming -> VexoraRose
+                        input.isBlank() -> VexoraSurface
+                        else -> VexoraPurple
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isStreaming -> VexoraGold
+                            input.isBlank() -> VexoraBorder
+                            else -> VexoraCyan
+                        },
+                    ),
                     modifier = Modifier.size(52.dp),
                 ) {
                     IconButton(
-                        enabled = !isStreaming && input.isNotBlank(),
+                        enabled = isStreaming || input.isNotBlank(),
                         modifier = Modifier.testTag("ai_send_button"),
                         onClick = {
-                            val toSend = input
-                            input = ""
-                            aiViewModel.sendMessage(toSend)
+                            if (isStreaming) aiViewModel.cancelStreaming() else submitInput()
                         },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "Enviar al Maestro Virtual", tint = Color.White)
+                        Icon(
+                            imageVector = if (isStreaming) Icons.Default.StopCircle else Icons.AutoMirrored.Filled.Send,
+                            contentDescription = if (isStreaming) "Detener respuesta" else "Enviar al Maestro Virtual",
+                            tint = Color.White,
+                        )
                     }
                 }
             }
@@ -569,13 +599,20 @@ fun VexoraAiScreen(
                 containerColor = VexoraSurface,
                 title = { Text("No se pudo generar el examen", color = VexoraRose) },
                 text = { Text(eState.message, color = VexoraTextPrimary) },
-                confirmButton = { TextButton(onClick = { aiViewModel.clearAiExam() }) { Text("Cerrar", color = VexoraCyan) } },
+                confirmButton = {
+                    TextButton(onClick = { aiViewModel.generateAiExam(selectedSubject.id, selectedSubject.name, selectedLevel) }) {
+                        Text("Reintentar", color = VexoraCyan)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { aiViewModel.clearAiExam() }) { Text("Cerrar", color = VexoraTextSecondary) }
+                },
             )
         }
         else -> {}
     }
 
-    // Single quick quiz dialog
+    // Single quick quiz dialog — earned XP ONLY if answered correctly!
     when (val qState = quizState) {
         is AiQuizState.Loading -> {
             AlertDialog(
@@ -597,13 +634,19 @@ fun VexoraAiScreen(
                 containerColor = VexoraSurface,
                 title = { Text("No se pudo generar", color = VexoraRose) },
                 text = { Text(qState.message, color = VexoraTextPrimary) },
-                confirmButton = { TextButton(onClick = { aiViewModel.clearQuiz() }) { Text("Cerrar", color = VexoraCyan) } },
+                confirmButton = {
+                    TextButton(onClick = { aiViewModel.generateCustomExercise(selectedSubject.id, selectedSubject.name) }) {
+                        Text("Reintentar", color = VexoraCyan)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { aiViewModel.clearQuiz() }) { Text("Cerrar", color = VexoraTextSecondary) } },
             )
         }
         is AiQuizState.Ready -> {
             val q = qState.question
             var chosen by remember(q.id) { mutableIntStateOf(-1) }
             var checked by remember(q.id) { mutableStateOf(false) }
+            var rewarded by remember(q.id) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = { aiViewModel.clearQuiz() },
                 containerColor = VexoraSurface,
@@ -635,10 +678,15 @@ fun VexoraAiScreen(
                             }
                         }
                         if (checked) {
+                            val isCorrect = chosen == q.correctIndex
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(VexoraVoid, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                                Icon(Icons.Default.CheckCircle, null, tint = if (chosen == q.correctIndex) VexoraEmerald else VexoraGold, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.CheckCircle, null, tint = if (isCorrect) VexoraEmerald else VexoraRose, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(q.explanation, color = VexoraTextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = (if (isCorrect) "¡Correcto! +45 XP y +30 monedas. " else "Incorrecto (0 XP). ") + q.explanation,
+                                    color = if (isCorrect) VexoraEmerald else VexoraTextSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         } else {
                             Text("💡 Pista: ${q.hint}", color = VexoraCyan, style = MaterialTheme.typography.labelSmall)
@@ -650,10 +698,18 @@ fun VexoraAiScreen(
                         NeonGameButton(
                             text = "Comprobar",
                             enabled = chosen >= 0,
-                            onClick = { checked = true },
+                            onClick = {
+                                checked = true
+                                if (chosen == q.correctIndex && !rewarded) {
+                                    rewarded = true
+                                    onEarnQuizReward(45, 30, "¡Reto del Prof. Vexor superado! +45 XP y +30 monedas")
+                                }
+                            },
                         )
                     } else {
-                        TextButton(onClick = { aiViewModel.clearQuiz() }) { Text("¡Excelente!", color = VexoraCyan) }
+                        TextButton(onClick = { aiViewModel.generateCustomExercise(selectedSubject.id, selectedSubject.name) }) {
+                            Text("Otro reto", color = VexoraCyan)
+                        }
                     }
                 },
                 dismissButton = { TextButton(onClick = { aiViewModel.clearQuiz() }) { Text("Cerrar", color = VexoraTextSecondary) } },

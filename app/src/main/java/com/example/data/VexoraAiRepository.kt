@@ -148,6 +148,7 @@ class VexoraAiRepository {
     private suspend fun <T> runWithFallback(
         primary: GenerativeModel,
         fallback: GenerativeModel,
+        onBeforeFallback: () -> Unit = {},
         block: suspend (GenerativeModel) -> T,
     ): T {
         try {
@@ -161,6 +162,7 @@ class VexoraAiRepository {
             if (!isTransientFailure(e)) throw e
             Log.w(TAG, "Primary model transient error; failing over to gemini-3.5-flash-lite", e)
         }
+        onBeforeFallback()
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
 
@@ -173,7 +175,11 @@ class VexoraAiRepository {
         onPartial: (String) -> Unit,
     ): String {
         val adaptedMessage = "[Materia: $subjectName | Nivel: $studentLevelLabel | Modo pedagógico: ${teacherMode.label} — ${teacherMode.instruction}]\n$userMessage"
-        return runWithFallback(primaryChatModel, fallbackChatModel) { model ->
+        return runWithFallback(
+            primary = primaryChatModel,
+            fallback = fallbackChatModel,
+            onBeforeFallback = { onPartial("") },
+        ) { model ->
             val chat = model.startChat(history = history)
             val buffer = StringBuilder()
             chat.sendMessageStream(adaptedMessage).collect { chunk ->

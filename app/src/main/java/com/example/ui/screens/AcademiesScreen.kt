@@ -14,19 +14,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -35,8 +48,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,20 +62,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.core.rememberVexoraSpeaker
+import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
+import com.example.data.LessonBank
 import com.example.model.CustomLesson
+import com.example.model.InteractiveQuestion
 import com.example.model.LessonContent
 import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
+import com.example.ui.components.VirtualTeacherAvatar
 import com.example.ui.components.XpProgressBar
 import com.example.ui.components.subjectIcon
+import com.example.ui.theme.VexoraAmber
+import com.example.ui.theme.VexoraBorder
 import com.example.ui.theme.VexoraCyan
 import com.example.ui.theme.VexoraElectricBlue
 import com.example.ui.theme.VexoraEmerald
 import com.example.ui.theme.VexoraGold
 import com.example.ui.theme.VexoraPurple
+import com.example.ui.theme.VexoraRose
 import com.example.ui.theme.VexoraSurface
 import com.example.ui.theme.VexoraTextPrimary
 import com.example.ui.theme.VexoraTextSecondary
@@ -80,9 +106,15 @@ fun AcademiesHubScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
+                val totalLessons = AcademyContent.lessons.size
+                val doneTotal = AcademyContent.lessons.count { it.id in profile.completedLessonIds }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Academias de Vexora", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
-                    Text("Elige tu academia, completa lecciones, programa y obtén certificados digitales.", style = MaterialTheme.typography.bodyMedium, color = VexoraTextSecondary)
+                    Text(
+                        "Juega y supera $totalLessons lecciones ($doneTotal completadas). ¡El XP se gana jugando, nunca se regala!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = VexoraTextSecondary,
+                    )
                 }
             }
             item {
@@ -150,7 +182,7 @@ fun SubjectDetailScreen(
     profile: StudentProfile,
     customLessons: List<CustomLesson>,
     onBack: () -> Unit,
-    onCompleteLesson: (lessonId: String, subjectId: String, xp: Int, coins: Int, isPython: Boolean) -> Unit,
+    onCompleteLesson: (lessonId: String, subjectId: String, xp: Int, coins: Int, isPython: Boolean, correctCount: Int, totalCount: Int) -> Unit,
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
     onAskTeacher: (subjectId: String, prompt: String) -> Unit = { _, _ -> },
@@ -258,7 +290,10 @@ fun SubjectDetailScreen(
             }
 
             item {
-                Text("Lecciones interactivas ($completedCount/${builtInLessons.size})", style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Lecciones jugables ($completedCount/${builtInLessons.size})", style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
+                    Text("Supera el desafío de 3 preguntas de cada lección para ganar XP y monedas.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                }
             }
 
             items(allLessons, key = { it.id }) { lesson ->
@@ -268,20 +303,29 @@ fun SubjectDetailScreen(
                     onClick = { activeLesson = lesson },
                 ) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (done) Icons.Default.CheckCircle else subjectIcon(subject.iconKey),
-                            contentDescription = if (done) "Completada" else lesson.title,
-                            tint = if (done) VexoraEmerald else subject.accentColor,
-                            modifier = Modifier.size(30.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background((if (done) VexoraEmerald else subject.color).copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (done) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                                contentDescription = if (done) "Completada" else "Jugar ${lesson.title}",
+                                tint = if (done) VexoraEmerald else subject.accentColor,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(lesson.title, style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
                             Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
                             Text(
-                                text = "${lesson.difficulty} • +${lesson.xpReward} XP • +${lesson.coinsReward} monedas",
+                                text = if (done) "${lesson.difficulty} • Superada • Repasar para +20/+35 XP"
+                                else "${lesson.difficulty} • Desafío 3 preg. • Hasta +${lesson.xpReward + 25} XP",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = VexoraGold,
+                                color = if (done) VexoraEmerald else VexoraGold,
                             )
                         }
                     }
@@ -292,48 +336,453 @@ fun SubjectDetailScreen(
 
     activeLesson?.let { lesson ->
         val alreadyDone = lesson.id in profile.completedLessonIds
-        AlertDialog(
-            onDismissRequest = { activeLesson = null },
-            containerColor = VexoraSurface,
-            title = { Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${lesson.topic} • ${lesson.difficulty}", style = MaterialTheme.typography.labelMedium, color = subject.accentColor)
-                    Text(lesson.content, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Puntos clave:", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
-                        lesson.keyPoints.forEach { pt ->
-                            Text("• $pt", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
-                        }
-                    }
-                }
+        InteractiveLessonPlayDialog(
+            lesson = lesson,
+            subjectColor = subject.accentColor,
+            alreadyDone = alreadyDone,
+            onDismiss = { activeLesson = null },
+            onAskTeacher = { prompt ->
+                activeLesson = null
+                onAskTeacher(lesson.subjectId, prompt)
             },
-            confirmButton = {
-                NeonGameButton(
-                    text = if (alreadyDone) "Repasar (+25 XP)" else "Completar (+${lesson.xpReward} XP)",
-                    startColor = VexoraEmerald,
-                    endColor = VexoraCyan,
-                    textColor = VexoraVoid,
-                    testTag = "complete_lesson_button",
-                    onClick = {
-                        onCompleteLesson(lesson.id, lesson.subjectId, lesson.xpReward, lesson.coinsReward, lesson.isPythonLesson)
-                        activeLesson = null
-                    },
-                )
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        onAskTeacher(lesson.subjectId, "Explícame con ejemplos fáciles la lección '${lesson.title}' sobre ${lesson.topic}.")
-                        activeLesson = null
-                    }) {
-                        Text("Prof. Vexor", color = VexoraCyan)
-                    }
-                    TextButton(onClick = { activeLesson = null }) {
-                        Text("Cerrar", color = VexoraTextSecondary)
-                    }
-                }
+            onPassedChallenge = { correct, total ->
+                onCompleteLesson(lesson.id, lesson.subjectId, lesson.xpReward, lesson.coinsReward, lesson.isPythonLesson, correct, total)
             },
         )
     }
+}
+
+private enum class LessonPhase { STUDY, PLAY, RESULT }
+
+@Composable
+private fun InteractiveLessonPlayDialog(
+    lesson: LessonContent,
+    subjectColor: Color,
+    alreadyDone: Boolean,
+    onDismiss: () -> Unit,
+    onAskTeacher: (String) -> Unit,
+    onPassedChallenge: (correct: Int, total: Int) -> Unit,
+) {
+    val challenges: List<InteractiveQuestion> = remember(lesson.id) {
+        LessonBank.questionsForLesson(lesson.id, lesson.subjectId)
+    }
+    var phase by remember(lesson.id) { mutableStateOf(LessonPhase.STUDY) }
+    var currentIndex by remember(lesson.id) { mutableIntStateOf(0) }
+    var correctCount by remember(lesson.id) { mutableIntStateOf(0) }
+    var lives by remember(lesson.id) { mutableIntStateOf(2) }
+    var selectedOption by remember(lesson.id, currentIndex) { mutableIntStateOf(-1) }
+    var answered by remember(lesson.id, currentIndex) { mutableStateOf(false) }
+    var showHint by remember(lesson.id, currentIndex) { mutableStateOf(false) }
+    var rewardSubmitted by remember(lesson.id) { mutableStateOf(false) }
+
+    fun restartChallenge() {
+        currentIndex = 0
+        correctCount = 0
+        lives = 2
+        selectedOption = -1
+        answered = false
+        showHint = false
+        rewardSubmitted = false
+        phase = LessonPhase.PLAY
+    }
+
+    val currentQ = challenges.getOrNull(currentIndex)
+    val passed = correctCount >= LessonBank.MIN_PASS_CORRECT
+
+    // Virtual Maestro is ALWAYS active inside every lesson (permanently ON, cannot be disabled)
+    val speaker = rememberVexoraSpeaker()
+    val voiceInput = rememberVexoraVoiceInput { spokenText ->
+        speaker.stop()
+        onAskTeacher("Estoy estudiando la lección '${lesson.title}' (${lesson.topic}). Mi pregunta por voz es: $spokenText")
+    }
+
+    val currentNarration: Pair<String, String> = remember(lesson.id, phase, currentIndex, answered, showHint, correctCount) {
+        when (phase) {
+            LessonPhase.STUDY -> "${lesson.id}_study" to
+                "Hola, soy el profesor Vexor. Bienvenido a ${lesson.title}. ${lesson.content}. Cuando estés listo, toca Jugar Desafío para ganar tu experiencia."
+            LessonPhase.PLAY -> {
+                val q = currentQ
+                when {
+                    q == null -> "${lesson.id}_empty" to ""
+                    answered -> {
+                        val wasRight = selectedOption == q.correctIndex
+                        "${lesson.id}_ans_$currentIndex" to
+                            (if (wasRight) "¡Excelente respuesta! " else "Casi lo logras. ") + q.explanation
+                    }
+                    showHint -> "${lesson.id}_hint_$currentIndex" to "Aquí tienes una pista: ${q.hint}"
+                    else -> "${lesson.id}_q_$currentIndex" to
+                        "Pregunta ${currentIndex + 1}. ${q.prompt}"
+                }
+            }
+            LessonPhase.RESULT -> "${lesson.id}_res_$passed" to if (passed) {
+                "¡Felicidades! Lograste $correctCount de ${challenges.size} aciertos y ganaste tus recompensas."
+            } else {
+                "Lograste $correctCount de ${challenges.size}. Necesitas al menos ${LessonBank.MIN_PASS_CORRECT} aciertos para ganar experiencia. Repasa conmigo y vuelve a intentarlo."
+            }
+        }
+    }
+
+    // Auto-speak whenever entering a lesson phase, question, hint, or feedback
+    LaunchedEffect(currentNarration.first) {
+        if (currentNarration.second.isNotBlank()) {
+            speaker.speak(currentNarration.first, currentNarration.second)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            speaker.stop()
+            onDismiss()
+        },
+        containerColor = VexoraSurface,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = when (phase) {
+                        LessonPhase.STUDY -> lesson.title
+                        LessonPhase.PLAY -> "Desafío ${currentIndex + 1}/${challenges.size}"
+                        LessonPhase.RESULT -> if (passed) "¡Desafío Superado!" else "¡Sigue Practicando!"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = when (phase) {
+                        LessonPhase.RESULT -> if (passed) VexoraEmerald else VexoraAmber
+                        else -> VexoraTextPrimary
+                    },
+                )
+                Text(
+                    text = "${lesson.topic} • ${lesson.difficulty}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = subjectColor,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Always-on speaking Virtual Maestro bar inside every lesson
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = VexoraVoid,
+                    border = BorderStroke(
+                        1.2.dp,
+                        when {
+                            voiceInput.isListening -> VexoraGold
+                            speaker.isSpeaking -> VexoraEmerald
+                            else -> VexoraCyan.copy(alpha = 0.7f)
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("lesson_virtual_maestro_bar"),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            VirtualTeacherAvatar(size = 38.dp, isActive = speaker.isSpeaking || voiceInput.isListening)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Prof. Vexor", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
+                                    Icon(Icons.Default.Lock, contentDescription = "Siempre activo", tint = VexoraEmerald, modifier = Modifier.size(12.dp))
+                                }
+                                Text(
+                                    text = when {
+                                        voiceInput.isListening -> "Escuchando tu voz..."
+                                        speaker.isSpeaking -> "Hablando en la lección..."
+                                        else -> "Siempre activo en lecciones"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (voiceInput.isListening) VexoraGold else if (speaker.isSpeaking) VexoraEmerald else VexoraCyan,
+                                )
+                            }
+                            IconButton(
+                                modifier = Modifier.testTag("lesson_maestro_repeat_voice"),
+                                onClick = {
+                                    if (speaker.isSpeaking) {
+                                        speaker.stop()
+                                    } else {
+                                        speaker.speak(currentNarration.first, currentNarration.second)
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (speaker.isSpeaking) Icons.Default.StopCircle else Icons.Default.VolumeUp,
+                                    contentDescription = if (speaker.isSpeaking) "Parar voz" else "Repetir explicación",
+                                    tint = if (speaker.isSpeaking) VexoraGold else VexoraCyan,
+                                )
+                            }
+                            IconButton(
+                                modifier = Modifier.testTag("lesson_maestro_mic_button"),
+                                onClick = {
+                                    speaker.stop()
+                                    voiceInput.toggleListening()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = "Hablar con Prof. Vexor",
+                                    tint = if (voiceInput.isListening) VexoraRose else if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                                )
+                            }
+                        }
+                        if (!voiceInput.statusMessage.isNullOrBlank()) {
+                            Text(
+                                text = voiceInput.statusMessage!!,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (voiceInput.hasPermission) VexoraCyan else VexoraGold,
+                            )
+                        }
+                    }
+                }
+
+                when (phase) {
+                    LessonPhase.STUDY -> {
+                        Text(lesson.content, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary)
+                        Surface(
+                            color = VexoraVoid,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, VexoraBorder),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Puntos clave para ganar el desafío:", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
+                                lesson.keyPoints.forEach { pt ->
+                                    Text("• $pt", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                                }
+                            }
+                        }
+                        Surface(
+                            color = VexoraCyan.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text(
+                                text = "Para ganar XP y monedas debes responder bien al menos ${LessonBank.MIN_PASS_CORRECT} de ${challenges.size} preguntas.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraCyan,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+
+                    LessonPhase.PLAY -> {
+                        if (currentQ != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Aciertos: $correctCount/${challenges.size}", style = MaterialTheme.typography.labelMedium, color = VexoraEmerald)
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    repeat(2) { idx ->
+                                        Icon(
+                                            imageVector = if (idx < lives) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = "Vidas",
+                                            tint = if (idx < lives) VexoraRose else VexoraTextSecondary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            XpProgressBar(
+                                progress = (currentIndex + if (answered) 1 else 0).toFloat() / challenges.size.toFloat(),
+                                modifier = Modifier.fillMaxWidth(),
+                                startColor = VexoraPurple,
+                                endColor = VexoraCyan,
+                            )
+                            Text(currentQ.prompt, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = VexoraTextPrimary)
+
+                            currentQ.options.forEachIndexed { idx, opt ->
+                                val isRight = idx == currentQ.correctIndex
+                                val bg = when {
+                                    answered && isRight -> VexoraEmerald.copy(alpha = 0.25f)
+                                    answered && idx == selectedOption && !isRight -> VexoraRose.copy(alpha = 0.25f)
+                                    idx == selectedOption -> VexoraCyan.copy(alpha = 0.22f)
+                                    else -> VexoraVoid
+                                }
+                                val border = when {
+                                    answered && isRight -> VexoraEmerald
+                                    answered && idx == selectedOption && !isRight -> VexoraRose
+                                    idx == selectedOption -> VexoraCyan
+                                    else -> VexoraBorder
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = bg,
+                                    border = BorderStroke(1.2.dp, border),
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !answered) { selectedOption = idx },
+                                ) {
+                                    Text(opt, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary, modifier = Modifier.padding(12.dp))
+                                }
+                            }
+
+                            if (!answered) {
+                                TextButton(onClick = { showHint = !showHint }) {
+                                    Icon(Icons.Default.Lightbulb, null, tint = VexoraGold, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (showHint) "Ocultar pista" else "Ver pista", color = VexoraGold)
+                                }
+                                if (showHint) {
+                                    Text("💡 ${currentQ.hint}", style = MaterialTheme.typography.bodySmall, color = VexoraCyan)
+                                }
+                            } else {
+                                val wasRight = selectedOption == currentQ.correctIndex
+                                Surface(
+                                    color = (if (wasRight) VexoraEmerald else VexoraRose).copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(10.dp),
+                                ) {
+                                    Text(
+                                        text = (if (wasRight) "✅ ¡Correcto! " else "❌ Incorrecto. ") + currentQ.explanation,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = VexoraTextPrimary,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    LessonPhase.RESULT -> {
+                        val perfect = correctCount >= challenges.size
+                        val estXp = when {
+                            !passed -> 0
+                            alreadyDone -> if (perfect) 35 else 20
+                            perfect -> lesson.xpReward + 25
+                            else -> (lesson.xpReward * 0.75).toInt().coerceAtLeast(40)
+                        }
+                        val estCoins = when {
+                            !passed -> 0
+                            alreadyDone -> if (perfect) 20 else 10
+                            perfect -> lesson.coinsReward + 15
+                            else -> (lesson.coinsReward * 0.75).toInt().coerceAtLeast(25)
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (passed) Icons.Default.EmojiEvents else Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = if (passed) VexoraGold else VexoraAmber,
+                                modifier = Modifier.size(56.dp),
+                            )
+                            Text(
+                                text = "$correctCount / ${challenges.size} respuestas correctas",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = VexoraTextPrimary,
+                            )
+                            Text(
+                                text = if (passed) {
+                                    "¡Ganaste +$estXp XP y +$estCoins monedas con tu esfuerzo!"
+                                } else {
+                                    "Necesitas al menos ${LessonBank.MIN_PASS_CORRECT}/${challenges.size} para ganar XP. ¡0 XP otorgado — repasa y vuelve a jugar!"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (passed) VexoraEmerald else VexoraRose,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when (phase) {
+                LessonPhase.STUDY -> {
+                    NeonGameButton(
+                        text = if (alreadyDone) "Jugar Repaso" else "Jugar Desafío",
+                        icon = Icons.Default.PlayArrow,
+                        startColor = VexoraEmerald,
+                        endColor = VexoraCyan,
+                        textColor = VexoraVoid,
+                        testTag = "play_lesson_challenge_button",
+                        onClick = { restartChallenge() },
+                    )
+                }
+
+                LessonPhase.PLAY -> {
+                    if (!answered && currentQ != null) {
+                        NeonGameButton(
+                            text = "Comprobar",
+                            enabled = selectedOption >= 0,
+                            startColor = VexoraElectricBlue,
+                            endColor = VexoraCyan,
+                            testTag = "check_lesson_answer_button",
+                            onClick = {
+                                val right = selectedOption == currentQ.correctIndex
+                                if (right) correctCount++ else lives = (lives - 1).coerceAtLeast(0)
+                                answered = true
+                            },
+                        )
+                    } else {
+                        val isLast = currentIndex >= challenges.lastIndex || lives <= 0
+                        NeonGameButton(
+                            text = if (isLast) "Ver Resultado" else "Siguiente",
+                            startColor = if (isLast) VexoraGold else VexoraPurple,
+                            endColor = VexoraCyan,
+                            textColor = if (isLast) VexoraVoid else Color.White,
+                            testTag = "next_lesson_question_button",
+                            onClick = {
+                                if (isLast) {
+                                    if (!rewardSubmitted && correctCount >= LessonBank.MIN_PASS_CORRECT) {
+                                        rewardSubmitted = true
+                                        onPassedChallenge(correctCount, challenges.size)
+                                    }
+                                    phase = LessonPhase.RESULT
+                                } else {
+                                    currentIndex++
+                                }
+                            },
+                        )
+                    }
+                }
+
+                LessonPhase.RESULT -> {
+                    if (passed) {
+                        NeonGameButton(
+                            text = "Listo",
+                            startColor = VexoraEmerald,
+                            endColor = VexoraCyan,
+                            textColor = VexoraVoid,
+                            testTag = "lesson_result_done_button",
+                            onClick = onDismiss,
+                        )
+                    } else {
+                        NeonGameButton(
+                            text = "Reintentar",
+                            icon = Icons.Default.Refresh,
+                            startColor = VexoraAmber,
+                            endColor = VexoraGold,
+                            textColor = VexoraVoid,
+                            testTag = "lesson_retry_button",
+                            onClick = { restartChallenge() },
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (phase != LessonPhase.PLAY) {
+                    TextButton(onClick = {
+                        onAskTeacher("Explícame paso a paso y con ejemplos fáciles la lección '${lesson.title}' sobre ${lesson.topic}.")
+                    }) {
+                        Text("Prof. Vexor", color = VexoraCyan)
+                    }
+                }
+                if (phase == LessonPhase.RESULT && !passed) {
+                    TextButton(onClick = { phase = LessonPhase.STUDY }) {
+                        Text("Repasar", color = VexoraGold)
+                    }
+                }
+                TextButton(onClick = {
+                    speaker.stop()
+                    onDismiss()
+                }) {
+                    Text("Cerrar", color = VexoraTextSecondary)
+                }
+            }
+        },
+    )
 }

@@ -11,14 +11,17 @@ import com.example.model.InteractiveQuestion
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.net.UnknownHostException
 import java.util.UUID
 
 private const val TAG = "VexoraAiVM"
+private const val MAX_HISTORY_ENTRIES = 12
 
 sealed interface AiQuizState {
     data object Idle : AiQuizState
@@ -39,6 +42,9 @@ class VexoraAiViewModel(
 ) : ViewModel() {
 
     private val conversationHistory = mutableListOf<Content>()
+    private var streamJob: Job? = null
+    private var activeAiMsgId: String? = null
+    private var lastFailedPrompt: String? = null
 
     private fun welcomeMessage() = AiChatMessage(
         id = "welcome_${UUID.randomUUID().toString().take(6)}",
@@ -54,6 +60,9 @@ class VexoraAiViewModel(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _canRetryLast = MutableStateFlow(false)
+    val canRetryLast: StateFlow<Boolean> = _canRetryLast.asStateFlow()
 
     private val _selectedLevel = MutableStateFlow("Básico")
     val selectedLevel: StateFlow<String> = _selectedLevel.asStateFlow()
@@ -84,6 +93,7 @@ class VexoraAiViewModel(
 
     fun clearError() {
         _errorMessage.value = null
+        _canRetryLast.value = false
     }
 
     fun clearQuiz() {
@@ -94,14 +104,59 @@ class VexoraAiViewModel(
         _aiExamState.value = AiExamState.Idle
     }
 
-    fun resetChat() {
+    fun cancelStreaming() {
+        streamJob?.cancel()
+        streamJob = null
+        val targetId = activeAiMsgId
+        activeAiMsgId = null
+        if (targetId != null) {
+            _messages.value = _messages.value.filterNot { it.id == targetId && it.text.isBlank() }
+        }
+        _isStreaming.value = false
+    }
+
+    fun retryLastMessage() {
+        val retryText = lastFailedPrompt ?: return
         if (_isStreaming.value) return
-        conversationHistory.clear()
         _errorMessage.value = null
+        _canRetryLast.value = false
+        sendMessage(retryText, appendUserBubble = false)
+    }
+
+    fun resetChat() {
+        cancelStreaming()
+        conversationHistory.clear()
+        lastFailedPrompt = null
+        _errorMessage.value = null
+        _canRetryLast.value = false
         _messages.value = listOf(welcomeMessage())
     }
 
-    fun sendMessage(rawText: String, overrideSubjectName: String? = null) {
+    private fun formatFriendlyError(e: Exception): String {
+        if (e is UnknownHostException) {
+            return "Sin conexión a Internet. Verifica tu WiFi o datos móviles e intenta de nuevo."
+        }
+        val raw = e.message.orEmpty().lowercase()
+        return when {
+            "app check" in raw || "403" in raw || "permission_denied" in raw ->
+                "Error de verificación de seguridad (App Check / HTTP 403). Verifica tu conexión o la configuración del servidor Firebase."
+            "429" in raw || "quota" in raw || "resource_exhausted" in raw ->
+                "Se alcanzó temporalmente el límite de consultas IA. Espera unos segundos y reintenta."
+            "unable to resolve host" in raw || "failed to connect" in raw || "network" in raw ->
+                "No hay conexión con el servidor IA. Revisa tu red e intenta nuevamente."
+            "503" in raw || "unavailable" in raw || "overloaded" in raw ->
+                "El servidor IA está saturado en este momento. Reintenta en unos segundos."
+            else -> e.localizedMessage?.take(180) ?: "No se pudo conectar con el Maestro Virtual."
+        }
+    }
+
+    private fun trimHistoryIfNeeded() {
+        while (conversationHistory.size > MAX_HISTORY_ENTRIES) {
+            conversationHistory.removeAt(0)
+        }
+    }
+
+    fun sendMessage(rawText: String, overrideSubjectName: String? = null, appendUserBubble: Boolean = true) {
         val text = rawText.trim()
         if (text.isBlank() || _isStreaming.value) return
 
@@ -109,13 +164,19 @@ class VexoraAiViewModel(
         val mode = _teacherMode.value
         val userMsgId = UUID.randomUUID().toString()
         val aiMsgId = UUID.randomUUID().toString()
+        activeAiMsgId = aiMsgId
         _errorMessage.value = null
+        _canRetryLast.value = false
         _isStreaming.value = true
-        _messages.value = _messages.value +
-            AiChatMessage(userMsgId, fromUser = true, text = text) +
-            AiChatMessage(aiMsgId, fromUser = false, text = "")
+        _messages.value = if (appendUserBubble) {
+            _messages.value +
+                AiChatMessage(userMsgId, fromUser = true, text = text) +
+                AiChatMessage(aiMsgId, fromUser = false, text = "")
+        } else {
+            _messages.value + AiChatMessage(aiMsgId, fromUser = false, text = "")
+        }
 
-        viewModelScope.launch {
+        streamJob = viewModelScope.launch {
             try {
                 val reply = aiRepository.streamTutorReply(
                     history = conversationHistory.toList(),
@@ -130,26 +191,35 @@ class VexoraAiViewModel(
                     },
                 )
                 if (reply.isNotBlank()) {
+                    lastFailedPrompt = null
                     conversationHistory.add(content("user") { text(text) })
                     conversationHistory.add(content("model") { text(reply) })
+                    trimHistoryIfNeeded()
                     _messages.value = _messages.value.map { msg ->
                         if (msg.id == aiMsgId) msg.copy(text = reply) else msg
                     }
                 } else {
+                    lastFailedPrompt = text
+                    _canRetryLast.value = true
                     _messages.value = _messages.value.filterNot { it.id == aiMsgId }
                     _errorMessage.value = "El Maestro Virtual devolvió una respuesta vacía. Intenta nuevamente."
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI tutor timed out", e)
+                lastFailedPrompt = text
+                _canRetryLast.value = true
                 _messages.value = _messages.value.filterNot { it.id == aiMsgId }
-                _errorMessage.value = "La respuesta tardó demasiado. Intenta con una pregunta más corta."
+                _errorMessage.value = "La respuesta tardó demasiado. Toca Reintentar o haz una pregunta más corta."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI tutor failed", e)
+                lastFailedPrompt = text
+                _canRetryLast.value = true
                 _messages.value = _messages.value.filterNot { it.id == aiMsgId }
-                _errorMessage.value = e.localizedMessage ?: "No se pudo conectar con el Maestro Virtual."
+                _errorMessage.value = formatFriendlyError(e)
             } finally {
+                if (activeAiMsgId == aiMsgId) activeAiMsgId = null
                 _isStreaming.value = false
             }
         }
@@ -169,7 +239,7 @@ class VexoraAiViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Custom quiz generation failed", e)
-                _quizState.value = AiQuizState.Error(e.localizedMessage ?: "No se pudo generar el ejercicio.")
+                _quizState.value = AiQuizState.Error(formatFriendlyError(e))
             }
         }
     }
@@ -192,7 +262,7 @@ class VexoraAiViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI exam generation failed", e)
-                _aiExamState.value = AiExamState.Error(e.localizedMessage ?: "No se pudo generar el examen IA.")
+                _aiExamState.value = AiExamState.Error(formatFriendlyError(e))
             }
         }
     }

@@ -201,12 +201,50 @@ class VexoraViewModel(
         updateWithLevelCheck(profile, updates, "¡+$rewardCoins monedas, +$rewardGems gemas y +120 XP reclamados!")
     }
 
-    fun completeLesson(lessonId: String, subjectId: String, xpReward: Int, coinsReward: Int, isPython: Boolean) {
+    fun earnPracticeReward(xp: Int, coins: Int, message: String) {
         val profile = currentProfile() ?: return
+        val safeXp = xp.coerceIn(1, 150).toLong()
+        val safeCoins = coins.coerceIn(1, 100).toLong()
+        val updates = mutableMapOf<String, Any>(
+            "xp" to (profile.xp + safeXp),
+            "weeklyXp" to (profile.weeklyXp + safeXp),
+            "coins" to (profile.coins + safeCoins),
+            "lastStudyDate" to todayIso(),
+        )
+        updateWithLevelCheck(profile, updates, message)
+    }
+
+    fun completeLesson(
+        lessonId: String,
+        subjectId: String,
+        xpReward: Int,
+        coinsReward: Int,
+        isPython: Boolean,
+        correctCount: Int = 3,
+        totalCount: Int = 3,
+    ) {
+        val profile = currentProfile() ?: return
+        val safeTotal = totalCount.coerceAtLeast(1)
+        val passed = correctCount * 100 >= safeTotal * 60
+        if (!passed) {
+            soundManager.playError()
+            _toastMessage.value = "No alcanzaste el puntaje mínimo ($correctCount/$safeTotal). ¡Repasa e inténtalo de nuevo!"
+            return
+        }
+
         val already = profile.completedLessonIds.contains(lessonId)
         val nextLessons = if (already) profile.completedLessonIds else (profile.completedLessonIds + lessonId).take(200)
-        val earnedXp = if (already) 25L else xpReward.toLong()
-        val earnedCoins = if (already) 15L else coinsReward.toLong()
+        val perfect = correctCount >= safeTotal
+        val earnedXp = when {
+            already -> if (perfect) 35L else 20L
+            perfect -> xpReward.toLong() + 25L
+            else -> (xpReward * 0.75).toLong().coerceAtLeast(40L)
+        }
+        val earnedCoins = when {
+            already -> if (perfect) 20L else 10L
+            perfect -> coinsReward.toLong() + 15L
+            else -> (coinsReward * 0.75).toLong().coerceAtLeast(25L)
+        }
         val mathCount = if (!already && subjectId == "matematicas") profile.mathLessonsCompleted + 1L else profile.mathLessonsCompleted
         val pyCount = if (!already && isPython) profile.pythonLessonsCompleted + 1L else profile.pythonLessonsCompleted
 
@@ -222,8 +260,11 @@ class VexoraViewModel(
         updateWithLevelCheck(
             profile,
             updates,
-            if (already) "Repaso completado: +$earnedXp XP y +$earnedCoins monedas"
-            else "¡Lección completada! +$earnedXp XP y +$earnedCoins monedas",
+            when {
+                already -> "¡Repaso superado ($correctCount/$safeTotal)! +$earnedXp XP y +$earnedCoins monedas"
+                perfect -> "¡Lección perfecta ($correctCount/$safeTotal)! +$earnedXp XP y +$earnedCoins monedas"
+                else -> "¡Lección superada ($correctCount/$safeTotal)! +$earnedXp XP y +$earnedCoins monedas"
+            },
         )
 
         // Check if subject certificate is unlocked
@@ -269,19 +310,30 @@ class VexoraViewModel(
         durationSeconds: Int,
     ) {
         val profile = currentProfile() ?: return
-        val xpEarned = (score * 60 + 40).coerceAtLeast(40)
-        val coinsEarned = (score * 45 + 30).coerceAtLeast(30)
+        val safeTotal = totalQuestions.coerceAtLeast(1)
+        val pct = (score * 100) / safeTotal
+        val passBonusXp = if (pct >= 60) 50 else 0
+        val passBonusCoins = if (pct >= 60) 35 else 0
+        // Zero free XP: score 0 earns 0 XP and 0 coins!
+        val xpEarned = if (score <= 0) 0 else (score * 60 + passBonusXp)
+        val coinsEarned = if (score <= 0) 0 else (score * 45 + passBonusCoins)
         viewModelScope.launch {
-            repository.saveExamResult(subjectId, title, score, totalQuestions, xpEarned, coinsEarned, durationSeconds)
+            repository.saveExamResult(subjectId, title, score, safeTotal, xpEarned, coinsEarned, durationSeconds)
         }
         val updates = mutableMapOf<String, Any>(
             "xp" to (profile.xp + xpEarned.toLong()),
             "weeklyXp" to (profile.weeklyXp + xpEarned.toLong()),
             "coins" to (profile.coins + coinsEarned.toLong()),
-            "examsCompleted" to (profile.examsCompleted + 1L),
+            "examsCompleted" to (if (pct >= 60) profile.examsCompleted + 1L else profile.examsCompleted),
             "lastStudyDate" to todayIso(),
         )
-        updateWithLevelCheck(profile, updates, "Examen guardado: +$xpEarned XP y +$coinsEarned monedas")
+        updateWithLevelCheck(
+            profile,
+            updates,
+            if (score <= 0) "0 aciertos: 0 XP ganado. ¡Repasa con Prof. Vexor y vuelve a intentarlo!"
+            else if (pct >= 60) "¡Examen aprobado ($score/$safeTotal)! +$xpEarned XP y +$coinsEarned monedas"
+            else "Examen finalizado ($score/$safeTotal): +$xpEarned XP por tus aciertos. ¡Llega al 60% para el bono!",
+        )
     }
 
     fun claimMission(mission: MissionItem) {

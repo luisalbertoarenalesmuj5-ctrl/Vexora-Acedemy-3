@@ -24,9 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -37,8 +42,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +58,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.core.rememberVexoraSpeaker
+import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
 import com.example.model.Certificate
 import com.example.model.ExamResult
@@ -92,6 +101,8 @@ fun ProfileScreen(
     val (level, into, needed) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
     var showEditName by remember { mutableStateOf(false) }
     var activeCert by remember { mutableStateOf<Certificate?>(null) }
+    val speaker = rememberVexoraSpeaker()
+    val voiceInput = rememberVexoraVoiceInput { /* permission check / setup only */ }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -209,10 +220,138 @@ fun ProfileScreen(
                 }
             }
 
-            // Audio settings & Admin / Sign out
+            // Audio & Permanent Virtual Maestro settings + Admin / Sign out
             item {
-                GlassCard(glowColor = VexoraBorder) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassCard(glowColor = VexoraCyan) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Configuración y Maestro Virtual", style = MaterialTheme.typography.titleMedium, color = VexoraCyan)
+
+                        // Permanently active Virtual Maestro toggle (cannot ever be turned off)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = VexoraEmerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.2.dp, VexoraEmerald.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth().testTag("settings_virtual_maestro_locked"),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(Icons.Default.RecordVoiceOver, contentDescription = "Maestro Virtual activo", tint = VexoraEmerald)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            text = "Maestro Virtual en lecciones",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = VexoraTextPrimary,
+                                        )
+                                        Icon(Icons.Default.Lock, contentDescription = "Siempre activo", tint = VexoraGold, modifier = Modifier.size(14.dp))
+                                    }
+                                    Text(
+                                        text = "Siempre activo • Habla y te guía en cada lección (no se desactiva nunca).",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraEmerald,
+                                    )
+                                }
+                                Switch(
+                                    checked = true,
+                                    onCheckedChange = null,
+                                    enabled = false,
+                                    colors = SwitchDefaults.colors(
+                                        disabledCheckedThumbColor = Color.White,
+                                        disabledCheckedTrackColor = VexoraEmerald,
+                                        disabledCheckedBorderColor = VexoraCyan,
+                                    ),
+                                    modifier = Modifier.testTag("settings_maestro_always_on_switch"),
+                                )
+                            }
+                        }
+
+                        // Android Microphone / Voice permission control
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = VexoraVoid,
+                            border = BorderStroke(1.dp, if (voiceInput.hasPermission) VexoraEmerald.copy(alpha = 0.6f) else VexoraGold.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = "Permiso de voz",
+                                    tint = if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Permiso de voz (Android)", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                                    Text(
+                                        text = voiceInput.statusMessage ?: if (voiceInput.hasPermission) {
+                                            "Permitido • Puedes hablar con Prof. Vexor en lecciones y chat."
+                                        } else {
+                                            "Activa el micrófono para hablar con Prof. Vexor."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
+                                    )
+                                }
+                                if (voiceInput.hasPermission) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = "Permitido", tint = VexoraEmerald)
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = VexoraGold.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, VexoraGold),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { voiceInput.requestPermission() }
+                                            .testTag("settings_request_mic_button"),
+                                    ) {
+                                        Text(
+                                            text = "Permitir",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VexoraGold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Voice speaker test button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (speaker.isSpeaking) Icons.Default.StopCircle else Icons.Default.RecordVoiceOver,
+                                    contentDescription = "Voz del Maestro",
+                                    tint = VexoraCyan,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Probar voz de Prof. Vexor", color = VexoraTextPrimary)
+                            }
+                            TextButton(
+                                modifier = Modifier.testTag("settings_test_voice_button"),
+                                onClick = {
+                                    if (speaker.isSpeaking) {
+                                        speaker.stop()
+                                    } else {
+                                        speaker.speak(
+                                            "settings_test",
+                                            "Hola, soy el profesor Vexor. Estoy siempre activo en todas tus lecciones para ayudarte a aprender y ganar experiencia.",
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text(if (speaker.isSpeaking) "Parar" else "Probar", color = if (speaker.isSpeaking) VexoraGold else VexoraCyan)
+                            }
+                        }
+
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.VolumeUp, null, tint = VexoraCyan)
