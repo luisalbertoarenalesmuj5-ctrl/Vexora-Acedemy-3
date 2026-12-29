@@ -1,0 +1,6 @@
+{
+  "name": "Vexora Academy",
+  "description": "Videojuego educativo futurista con academias interactivas, mundo de exploración, misiones, exámenes, ranking, tienda virtual, certificados y tutor inteligente VEXORA AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

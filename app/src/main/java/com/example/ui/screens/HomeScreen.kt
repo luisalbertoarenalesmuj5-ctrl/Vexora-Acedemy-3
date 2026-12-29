@@ -1,0 +1,521 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.AcademyContent
+import com.example.model.Announcement
+import com.example.model.LeaderboardEntry
+import com.example.model.LevelCalculator
+import com.example.model.MissionPeriod
+import com.example.model.StudentProfile
+import com.example.ui.components.AcademyHeroIllustration
+import com.example.ui.components.AvatarBadge
+import com.example.ui.components.GlassCard
+import com.example.ui.components.NeonGameButton
+import com.example.ui.components.RadialLevelRing
+import com.example.ui.components.StatsTopPills
+import com.example.ui.components.VexoraAiRobotMascot
+import com.example.ui.components.VexoraLogoBadge
+import com.example.ui.components.XpProgressBar
+import com.example.ui.components.formatNumber
+import com.example.ui.components.subjectIcon
+import com.example.ui.theme.VexoraAmber
+import com.example.ui.theme.VexoraCyan
+import com.example.ui.theme.VexoraElectricBlue
+import com.example.ui.theme.VexoraEmerald
+import com.example.ui.theme.VexoraGold
+import com.example.ui.theme.VexoraPurple
+import com.example.ui.theme.VexoraRoyalBlue
+import com.example.ui.theme.VexoraSurface
+import com.example.ui.theme.VexoraTextPrimary
+import com.example.ui.theme.VexoraTextSecondary
+import com.example.ui.theme.VexoraViolet
+import com.example.ui.theme.VexoraVoid
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HomeScreen(
+    profile: StudentProfile,
+    leaderboard: List<LeaderboardEntry>,
+    announcements: List<Announcement>,
+    isAdmin: Boolean,
+    onContinueLearning: () -> Unit,
+    onEnterWorld: () -> Unit,
+    onOpenSubject: (String) -> Unit,
+    onOpenMissions: () -> Unit,
+    onOpenRanking: () -> Unit,
+    onOpenShop: () -> Unit,
+    onOpenAi: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenAdmin: () -> Unit,
+    onClaimDailyReward: () -> Unit,
+) {
+    val (level, intoXp, neededXp) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
+    val xpFraction = intoXp.toFloat() / neededXp.toFloat()
+    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    val dailyClaimed = profile.lastDailyClaimDate == today
+    val dailyMissions = AcademyContent.missions.filter { it.period == MissionPeriod.DIARIA }
+
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 900.dp)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // 1. Top Student HUD & Logo
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(onClick = onOpenProfile),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AvatarBadge(profile.avatarId, profile.equippedFrame, profile.equippedPet, size = 48.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = profile.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = VexoraTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Nivel $level • $intoXp/$neededXp XP",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VexoraCyan,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                XpProgressBar(xpFraction, Modifier.width(130.dp))
+                            }
+                        }
+                        if (isAdmin) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = VexoraPurple.copy(alpha = 0.25f),
+                                border = BorderStroke(1.dp, VexoraPurple),
+                                modifier = Modifier
+                                    .testTag("open_admin_button")
+                                    .clickable(onClick = onOpenAdmin),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Default.AdminPanelSettings, "Panel Admin", tint = VexoraGold, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Admin", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatsTopPills(profile.coins, profile.gems, profile.streakDays, onShopClick = onOpenShop)
+                        Surface(
+                            shape = CircleShape,
+                            color = VexoraSurface,
+                            border = BorderStroke(1.dp, VexoraGold.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("quick_shop_button")
+                                .clickable(onClick = onOpenShop),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Storefront, "Tienda Virtual", tint = VexoraGold, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Hero Academy Banner & Primary CTAs
+            item {
+                GlassCard(glowColor = VexoraElectricBlue, cornerRadius = 24.dp) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AcademyHeroIllustration(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(205.dp)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            VexoraLogoBadge(showTagline = true)
+                            Spacer(Modifier.height(42.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                NeonGameButton(
+                                    text = "Continuar\nAprendiendo",
+                                    icon = Icons.Default.PlayArrow,
+                                    startColor = VexoraRoyalBlue,
+                                    endColor = VexoraCyan,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "continue_learning_button",
+                                    onClick = onContinueLearning,
+                                )
+                                NeonGameButton(
+                                    text = "Entrar al\nMundo",
+                                    icon = Icons.Default.Public,
+                                    startColor = VexoraViolet,
+                                    endColor = VexoraPurple,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "enter_world_button",
+                                    onClick = onEnterWorld,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Announcement banner if admin posted one
+            if (announcements.isNotEmpty()) {
+                item {
+                    val latest = announcements.first()
+                    GlassCard(glowColor = VexoraGold) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Campaign, "Actualización", tint = VexoraGold, modifier = Modifier.size(28.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(latest.title, style = MaterialTheme.typography.titleSmall, color = VexoraGold)
+                                Text(latest.body, style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Daily Missions Card
+            item {
+                GlassCard(glowColor = VexoraGold) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Flag, "Misiones Diarias", tint = VexoraGold, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Misiones Diarias", style = MaterialTheme.typography.titleLarge, color = VexoraGold)
+                        }
+                        dailyMissions.forEach { mission ->
+                            val current = mission.progressSelector(profile).coerceAtMost(mission.target)
+                            val claimed = mission.id in profile.claimedMissionIds
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = mission.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (claimed) VexoraEmerald else VexoraTextPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "$current/${mission.target}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = VexoraCyan,
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = VexoraGold.copy(alpha = 0.2f),
+                                ) {
+                                    Text(
+                                        text = if (claimed) "✓" else "+${mission.coinsReward}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = VexoraGold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
+                        NeonGameButton(
+                            text = "Ver Todas las Misiones",
+                            icon = Icons.AutoMirrored.Filled.ArrowForward,
+                            startColor = VexoraAmber,
+                            endColor = VexoraGold,
+                            textColor = VexoraVoid,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "all_missions_button",
+                            onClick = onOpenMissions,
+                        )
+                    }
+                }
+            }
+
+            // 5. Nuestras Academias (7 glowing color-coded subject cards)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Nuestras Academias",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = VexoraTextPrimary,
+                        )
+                        Text(
+                            text = "Nivel 1-100",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VexoraCyan,
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(AcademyContent.subjects, key = { it.id }) { subject ->
+                            val lessons = AcademyContent.lessonsForSubject(subject.id)
+                            val done = lessons.count { it.id in profile.completedLessonIds }
+                            GlassCard(
+                                glowColor = subject.color,
+                                modifier = Modifier
+                                    .width(156.dp)
+                                    .testTag("academy_card_${subject.id}"),
+                                onClick = { onOpenSubject(subject.id) },
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Brush.linearGradient(listOf(subject.color, subject.accentColor))),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = subjectIcon(subject.iconKey),
+                                            contentDescription = subject.name,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(30.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = subject.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = VexoraTextPrimary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        minLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "$done/${lessons.size} lecciones",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraTextSecondary,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = subject.color,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = "Entrar »",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color.White,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. Progress + Daily Reward row
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassCard(glowColor = VexoraCyan, modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Tu Progreso", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                            RadialLevelRing(level = level, progress = xpFraction, size = 82.dp)
+                            Text("XP: $intoXp / $neededXp", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                            Text("Monedas: ${formatNumber(profile.coins)}", style = MaterialTheme.typography.labelSmall, color = VexoraGold)
+                        }
+                    }
+                    GlassCard(glowColor = VexoraGold, modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Recompensas", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Brush.linearGradient(listOf(VexoraAmber, Color(0xFFEF4444)))),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.CardGiftcard, "Recompensa diaria", tint = Color.White, modifier = Modifier.size(32.dp))
+                            }
+                            Text(
+                                text = if (dailyClaimed) "¡Reclamado hoy!" else "¡Recompensa diaria!",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                            NeonGameButton(
+                                text = if (dailyClaimed) "Listo ✓" else "Reclamar",
+                                enabled = !dailyClaimed,
+                                startColor = VexoraAmber,
+                                endColor = VexoraGold,
+                                textColor = VexoraVoid,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "claim_daily_reward_button",
+                                onClick = onClaimDailyReward,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 7. Global Ranking Preview + VEXORA AI Assistant
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassCard(glowColor = VexoraElectricBlue, modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.EmojiEvents, "Ranking", tint = VexoraGold, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Clasificación", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
+                            }
+                            val top3 = leaderboard.take(3)
+                            if (top3.isEmpty()) {
+                                Text("Aún no hay registros.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                            } else {
+                                top3.forEachIndexed { idx, entry ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}. ${entry.displayName}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VexoraTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = "${formatNumber(entry.xp)} XP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VexoraGold,
+                                        )
+                                    }
+                                }
+                            }
+                            NeonGameButton(
+                                text = "Ver Ranking",
+                                startColor = VexoraRoyalBlue,
+                                endColor = VexoraCyan,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "home_ranking_button",
+                                onClick = onOpenRanking,
+                            )
+                        }
+                    }
+
+                    GlassCard(glowColor = VexoraPurple, modifier = Modifier.weight(1f), onClick = onOpenAi) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("VEXORA AI", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraCyan)
+                            VexoraAiRobotMascot(size = 64.dp)
+                            Text("Tu tutor inteligente", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary, textAlign = TextAlign.Center)
+                            NeonGameButton(
+                                text = "Preguntar »",
+                                startColor = VexoraViolet,
+                                endColor = VexoraPurple,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "home_ai_button",
+                                onClick = onOpenAi,
+                            )
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}

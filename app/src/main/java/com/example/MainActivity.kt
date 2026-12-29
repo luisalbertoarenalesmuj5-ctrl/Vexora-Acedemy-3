@@ -1,0 +1,470 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.core.configureAppCheck
+import com.example.data.VexoraRepository
+import com.example.model.StudentProfile
+import com.example.model.UiState
+import com.example.ui.components.NeonGameButton
+import com.example.ui.components.VexoraBackdrop
+import com.example.ui.screens.AcademiesHubScreen
+import com.example.ui.screens.AdminScreen
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.CodeLabScreen
+import com.example.ui.screens.ExamScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MissionsScreen
+import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.RankingScreen
+import com.example.ui.screens.ShopScreen
+import com.example.ui.screens.SubjectDetailScreen
+import com.example.ui.screens.VexoraAiScreen
+import com.example.ui.screens.WorldMapScreen
+import com.example.ui.screens.performSignOut
+import com.example.ui.theme.VexoraAcademyTheme
+import com.example.ui.theme.VexoraCyan
+import com.example.ui.theme.VexoraGold
+import com.example.ui.theme.VexoraPurple
+import com.example.ui.theme.VexoraSurface
+import com.example.ui.theme.VexoraTextMuted
+import com.example.ui.theme.VexoraTextPrimary
+import com.example.ui.theme.VexoraVoid
+import com.example.viewmodel.VexoraAiViewModel
+import com.example.viewmodel.VexoraViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+
+private data class NavTab(val route: String, val label: String, val icon: ImageVector)
+
+private object Routes {
+    const val HOME = "home"
+    const val ACADEMIES = "academies"
+    const val WORLD = "world"
+    const val AI = "ai"
+    const val PROFILE = "profile"
+    const val SUBJECT = "subject/{subjectId}"
+    const val CODELAB = "codelab"
+    const val EXAM = "exam/{subjectId}"
+    const val RANKING = "ranking"
+    const val SHOP = "shop"
+    const val MISSIONS = "missions"
+    const val ADMIN = "admin"
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Must configure App Check with launch intent before UI, ViewModels, or Firebase operations
+        configureAppCheck(this, intent)
+        enableEdgeToEdge()
+        setContent {
+            VexoraAcademyTheme {
+                VexoraAppRoot()
+            }
+        }
+    }
+}
+
+@Composable
+private fun VexoraAppRoot() {
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+    } else {
+        key(user.uid) {
+            VexoraAuthenticatedApp(
+                currentUserId = user.uid,
+                userEmail = user.email,
+                displayName = user.displayName,
+                emailVerified = user.isEmailVerified,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VexoraAuthenticatedApp(
+    currentUserId: String,
+    userEmail: String?,
+    displayName: String?,
+    emailVerified: Boolean,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val vexoraViewModel: VexoraViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                val dbId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(dbId)
+                VexoraViewModel(
+                    repository = VexoraRepository(db),
+                    currentUserId = currentUserId,
+                    userEmail = userEmail,
+                    initialDisplayName = displayName,
+                    emailVerified = emailVerified,
+                )
+            }
+        }
+    )
+    val aiViewModel: VexoraAiViewModel = viewModel(key = "ai_$currentUserId")
+
+    val profileState by vexoraViewModel.profileState.collectAsStateWithLifecycle()
+    val leaderboardState by vexoraViewModel.leaderboardState.collectAsStateWithLifecycle()
+    val examResultsState by vexoraViewModel.examResultsState.collectAsStateWithLifecycle()
+    val certificatesState by vexoraViewModel.certificatesState.collectAsStateWithLifecycle()
+    val customLessonsState by vexoraViewModel.customLessonsState.collectAsStateWithLifecycle()
+    val customQuestionsState by vexoraViewModel.customQuestionsState.collectAsStateWithLifecycle()
+    val announcementsState by vexoraViewModel.announcementsState.collectAsStateWithLifecycle()
+    val studyRoomsState by vexoraViewModel.studyRoomsState.collectAsStateWithLifecycle()
+    val reportsState by vexoraViewModel.reportsState.collectAsStateWithLifecycle()
+    val toastMsg by vexoraViewModel.toastMessage.collectAsStateWithLifecycle()
+    val levelUp by vexoraViewModel.levelUpBanner.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(toastMsg) {
+        if (!toastMsg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(toastMsg!!)
+            vexoraViewModel.clearToast()
+        }
+    }
+
+    var pendingAiPrompt by remember { mutableStateOf<String?>(null) }
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route ?: Routes.HOME
+
+    val tabs = remember {
+        listOf(
+            NavTab(Routes.HOME, "Inicio", Icons.Default.Home),
+            NavTab(Routes.ACADEMIES, "Academias", Icons.Default.School),
+            NavTab(Routes.WORLD, "Mundo", Icons.Default.Public),
+            NavTab(Routes.AI, "Vexora AI", Icons.Default.AutoAwesome),
+            NavTab(Routes.PROFILE, "Perfil", Icons.Default.Person),
+        )
+    }
+
+    val profile = (profileState as? UiState.Success)?.data
+    val leaderboard = (leaderboardState as? UiState.Success)?.data.orEmpty()
+    val examResults = (examResultsState as? UiState.Success)?.data.orEmpty()
+    val certificates = (certificatesState as? UiState.Success)?.data.orEmpty()
+    val customLessons = (customLessonsState as? UiState.Success)?.data.orEmpty()
+    val customQuestions = (customQuestionsState as? UiState.Success)?.data.orEmpty()
+    val announcements = (announcementsState as? UiState.Success)?.data.orEmpty()
+    val studyRooms = (studyRoomsState as? UiState.Success)?.data.orEmpty()
+    val reports = (reportsState as? UiState.Success)?.data.orEmpty()
+
+    VexoraBackdrop {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 700.dp
+
+            Scaffold(
+                containerColor = Color.Transparent,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                bottomBar = {
+                    if (!useRail) {
+                        NavigationBar(
+                            containerColor = VexoraVoid.copy(alpha = 0.94f),
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                        ) {
+                            tabs.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        vexoraViewModel.soundManager.playClick()
+                                        navController.navigate(tab.route) {
+                                            popUpTo(Routes.HOME) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = VexoraCyan,
+                                        selectedTextColor = VexoraCyan,
+                                        unselectedIconColor = VexoraTextMuted,
+                                        unselectedTextColor = VexoraTextMuted,
+                                        indicatorColor = VexoraPurple.copy(alpha = 0.35f),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .then(if (useRail) Modifier.safeDrawingPadding() else Modifier),
+                ) {
+                    if (useRail) {
+                        NavigationRail(containerColor = VexoraVoid.copy(alpha = 0.92f)) {
+                            tabs.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = {
+                                        vexoraViewModel.soundManager.playClick()
+                                        navController.navigate(tab.route) {
+                                            popUpTo(Routes.HOME) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    label = { Text(tab.label) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = VexoraCyan,
+                                        selectedTextColor = VexoraCyan,
+                                        unselectedIconColor = VexoraTextMuted,
+                                        unselectedTextColor = VexoraTextMuted,
+                                        indicatorColor = VexoraPurple.copy(alpha = 0.35f),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        val activeProfile: StudentProfile = profile ?: StudentProfile(
+                            userId = currentUserId,
+                            displayName = displayName?.ifBlank { "Estudiante" } ?: "Estudiante",
+                        )
+
+                        if (profileState is UiState.Loading) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = VexoraCyan)
+                            }
+                        } else {
+                            NavHost(navController = navController, startDestination = Routes.HOME) {
+                                composable(Routes.HOME) {
+                                    HomeScreen(
+                                        profile = activeProfile,
+                                        leaderboard = leaderboard,
+                                        announcements = announcements,
+                                        isAdmin = vexoraViewModel.isAdmin,
+                                        onContinueLearning = { navController.navigate(Routes.ACADEMIES) },
+                                        onEnterWorld = { navController.navigate(Routes.WORLD) },
+                                        onOpenSubject = { id -> navController.navigate("subject/$id") },
+                                        onOpenMissions = { navController.navigate(Routes.MISSIONS) },
+                                        onOpenRanking = { navController.navigate(Routes.RANKING) },
+                                        onOpenShop = { navController.navigate(Routes.SHOP) },
+                                        onOpenAi = { navController.navigate(Routes.AI) },
+                                        onOpenProfile = { navController.navigate(Routes.PROFILE) },
+                                        onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+                                        onClaimDailyReward = { vexoraViewModel.claimDailyReward() },
+                                    )
+                                }
+                                composable(Routes.ACADEMIES) {
+                                    AcademiesHubScreen(
+                                        profile = activeProfile,
+                                        onOpenSubject = { id -> navController.navigate("subject/$id") },
+                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
+                                        onOpenExam = { id -> navController.navigate("exam/$id") },
+                                    )
+                                }
+                                composable(
+                                    route = Routes.SUBJECT,
+                                    arguments = listOf(navArgument("subjectId") { type = NavType.StringType }),
+                                ) { entry ->
+                                    val sid = entry.arguments?.getString("subjectId") ?: "programacion"
+                                    SubjectDetailScreen(
+                                        subjectId = sid,
+                                        profile = activeProfile,
+                                        customLessons = customLessons,
+                                        onBack = { navController.popBackStack() },
+                                        onCompleteLesson = vexoraViewModel::completeLesson,
+                                        onOpenCodeLab = { navController.navigate(Routes.CODELAB) },
+                                        onOpenExam = { id -> navController.navigate("exam/$id") },
+                                    )
+                                }
+                                composable(Routes.CODELAB) {
+                                    CodeLabScreen(
+                                        profile = activeProfile,
+                                        onBack = { navController.popBackStack() },
+                                        onChallengeCompleted = vexoraViewModel::completeCodeChallenge,
+                                        onAskAiHelp = { prompt ->
+                                            pendingAiPrompt = prompt
+                                            navController.navigate(Routes.AI)
+                                        },
+                                    )
+                                }
+                                composable(Routes.WORLD) {
+                                    WorldMapScreen(
+                                        profile = activeProfile,
+                                        onEnterZoneSubject = { id -> navController.navigate("subject/$id") },
+                                        onStartZoneExam = { id -> navController.navigate("exam/$id") },
+                                    )
+                                }
+                                composable(
+                                    route = Routes.EXAM,
+                                    arguments = listOf(navArgument("subjectId") { type = NavType.StringType }),
+                                ) { entry ->
+                                    val sid = entry.arguments?.getString("subjectId") ?: "all"
+                                    ExamScreen(
+                                        subjectId = sid,
+                                        customQuestions = customQuestions,
+                                        onBack = { navController.popBackStack() },
+                                        onFinishExam = vexoraViewModel::recordExamResult,
+                                    )
+                                }
+                                composable(Routes.AI) {
+                                    VexoraAiScreen(
+                                        aiViewModel = aiViewModel,
+                                        initialPrompt = pendingAiPrompt,
+                                        onConsumeInitialPrompt = { pendingAiPrompt = null },
+                                    )
+                                }
+                                composable(Routes.RANKING) {
+                                    RankingScreen(
+                                        currentUserId = currentUserId,
+                                        leaderboard = leaderboard,
+                                        studyRooms = studyRooms,
+                                        onStartMathDuel = { navController.navigate("exam/matematicas") },
+                                        onStartCodeDuel = { navController.navigate(Routes.CODELAB) },
+                                        onCreateRoom = vexoraViewModel::createStudyRoom,
+                                        onJoinRoom = vexoraViewModel::joinStudyRoom,
+                                        onReportRoom = { roomId, reason ->
+                                            vexoraViewModel.submitReport("studyRoom", roomId, reason)
+                                        },
+                                    )
+                                }
+                                composable(Routes.SHOP) {
+                                    ShopScreen(
+                                        profile = activeProfile,
+                                        onBuyOrEquip = vexoraViewModel::buyOrEquipShopItem,
+                                    )
+                                }
+                                composable(Routes.MISSIONS) {
+                                    MissionsScreen(
+                                        profile = activeProfile,
+                                        onClaimMission = vexoraViewModel::claimMission,
+                                    )
+                                }
+                                composable(Routes.PROFILE) {
+                                    ProfileScreen(
+                                        profile = activeProfile,
+                                        userEmail = userEmail,
+                                        examResults = examResults,
+                                        certificates = certificates,
+                                        isAdmin = vexoraViewModel.isAdmin,
+                                        onUpdateName = vexoraViewModel::updateDisplayName,
+                                        onToggleFavorite = vexoraViewModel::toggleFavoriteSubject,
+                                        onToggleSound = vexoraViewModel::toggleSound,
+                                        onToggleMusic = vexoraViewModel::toggleMusic,
+                                        onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+                                        onSignOut = { performSignOut(credentialManager, scope) },
+                                    )
+                                }
+                                composable(Routes.ADMIN) {
+                                    AdminScreen(
+                                        isAdmin = vexoraViewModel.isAdmin,
+                                        customLessons = customLessons,
+                                        reports = reports,
+                                        totalStudents = leaderboard.size,
+                                        onBack = { navController.popBackStack() },
+                                        onCreateLesson = vexoraViewModel::adminCreateLesson,
+                                        onDeleteLesson = vexoraViewModel::adminDeleteLesson,
+                                        onPublishAnnouncement = vexoraViewModel::adminPublishAnnouncement,
+                                        onCreateQuestion = vexoraViewModel::adminCreateQuestion,
+                                        onResolveReport = vexoraViewModel::adminResolveReport,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    levelUp?.let { newLvl ->
+        AlertDialog(
+            onDismissRequest = { vexoraViewModel.dismissLevelUp() },
+            containerColor = VexoraSurface,
+            icon = { Icon(Icons.Default.EmojiEvents, null, tint = VexoraGold) },
+            title = { Text("¡SUBISTE AL NIVEL $newLvl!", color = VexoraGold) },
+            text = { Text("¡Sigue aprendiendo y jugando para desbloquear nuevas zonas del Mundo Vexora y más recompensas!", color = VexoraTextPrimary) },
+            confirmButton = {
+                NeonGameButton(text = "¡Continuar!", onClick = { vexoraViewModel.dismissLevelUp() })
+            },
+        )
+    }
+}

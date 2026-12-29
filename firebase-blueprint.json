@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student account, progression, currencies, missions, and inventory stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "displayName": { "type": "string", "description": "Student username." },
+        "avatarId": { "type": "string", "description": "Selected avatar identifier." },
+        "equippedFrame": { "type": "string", "description": "Equipped profile frame identifier." },
+        "equippedPet": { "type": "string", "description": "Equipped virtual pet identifier." },
+        "xp": { "type": "integer", "description": "Total cumulative XP." },
+        "weeklyXp": { "type": "integer", "description": "Weekly XP earned." },
+        "coins": { "type": "integer", "description": "Virtual coins earned through gameplay." },
+        "gems": { "type": "integer", "description": "Virtual gems earned through milestones." },
+        "streakDays": { "type": "integer", "description": "Consecutive study days." },
+        "lastStudyDate": { "type": "string", "description": "ISO date of last study activity." },
+        "lastDailyClaimDate": { "type": "string", "description": "ISO date of last daily reward claim." },
+        "soundEnabled": { "type": "boolean", "description": "Sound effects preference." },
+        "musicEnabled": { "type": "boolean", "description": "Background music synth preference." },
+        "favoriteSubjects": { "type": "array", "description": "Favorite subject IDs." },
+        "completedLessonIds": { "type": "array", "description": "Completed lesson IDs." },
+        "ownedItemIds": { "type": "array", "description": "Unlocked shop item IDs." },
+        "unlockedAchievements": { "type": "array", "description": "Unlocked achievement IDs." },
+        "claimedMissionIds": { "type": "array", "description": "Claimed mission IDs." },
+        "mathLessonsCompleted": { "type": "integer", "description": "Count of completed math lessons." },
+        "pythonLessonsCompleted": { "type": "integer", "description": "Count of completed Python lessons." },
+        "examsCompleted": { "type": "integer", "description": "Count of completed exams." },
+        "codeChallengesCompleted": { "type": "integer", "description": "Count of completed coding challenges." },
+        "role": { "type": "string", "enum": ["student"], "description": "Account role; client creation strictly restricted to student." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "avatarId", "xp", "coins", "gems", "streakDays", "role", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII leaderboard snapshot split from private user profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "xp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "avatarId", "xp", "weeklyXp", "level", "streakDays", "isPublic", "updatedAt"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Saved interactive exam attempt history.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "title": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "coinsEarned": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "title", "score", "totalQuestions", "xpEarned", "coinsEarned", "durationSeconds", "createdAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Digital completion certificate earned after finishing a subject academy.",
+      "type": "object",
+      "properties": {
+        "certificateCode": { "type": "string" },
+        "studentName": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "levelReached": { "type": "integer" },
+        "completedDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["certificateCode", "studentName", "subjectId", "subjectName", "levelReached", "completedDate", "createdAt"]
+    },
+    "CustomLesson": {
+      "title": "CustomLesson",
+      "description": "Admin-authored additional lesson.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "content": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["Básico", "Intermedio", "Avanzado"] },
+        "xpReward": { "type": "integer" },
+        "coinsReward": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "title", "summary", "content", "difficulty", "xpReward", "coinsReward", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomQuestion": {
+      "title": "CustomQuestion",
+      "description": "Admin-authored quiz question.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "questionType": { "type": "string", "enum": ["multiple_choice", "true_false", "written"] },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "correctText": { "type": "string" },
+        "explanation": { "type": "string" },
+        "hint": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "prompt", "questionType", "correctIndex", "explanation", "active", "createdBy", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin academy updates visible to signed-in students.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "active", "createdBy", "createdAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Student learning and challenge room.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "memberCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subjectId", "hostUid", "hostName", "difficulty", "memberCount", "active", "createdAt", "updatedAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Student safety report reviewed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "reason", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Per-user private student profile and progression."
+    },
+    "/users/{userId}/examResults/{resultId}": {
+      "schema": { "$ref": "#/entities/ExamResult" },
+      "description": "Per-user exam history records."
+    },
+    "/users/{userId}/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Per-user earned course completion certificates."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII leaderboard entries."
+    },
+    "/customLessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/CustomLesson" },
+      "description": "Admin-created lessons."
+    },
+    "/customQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/CustomQuestion" },
+      "description": "Admin-created questions."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin-published academy updates."
+    },
+    "/studyRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Collaborative learning challenge rooms."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation reports visible only to admins."
+    }
+  }
+}
