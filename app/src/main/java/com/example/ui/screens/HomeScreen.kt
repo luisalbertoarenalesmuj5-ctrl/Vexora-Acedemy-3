@@ -35,10 +35,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -46,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.VexoraVoicePrefs
+import com.example.core.rememberVexoraHearts
 import com.example.data.AcademyContent
 import com.example.model.Announcement
 import com.example.model.LeaderboardEntry
@@ -55,6 +61,7 @@ import com.example.model.StudentProfile
 import com.example.ui.components.AcademyHeroIllustration
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.GlassCard
+import com.example.ui.components.HeartsHudPill
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.RadialLevelRing
 import com.example.ui.components.StatsTopPills
@@ -97,11 +104,18 @@ fun HomeScreen(
     onOpenAdmin: () -> Unit,
     onClaimDailyReward: () -> Unit,
 ) {
+    val context = LocalContext.current
+    VexoraVoicePrefs.ensureLoaded(context)
+    val activeVoice by VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
+    val heartsState = rememberVexoraHearts()
     val (level, intoXp, neededXp) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
     val xpFraction = intoXp.toFloat() / neededXp.toFloat()
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val dailyClaimed = profile.lastDailyClaimDate == today
     val dailyMissions = AcademyContent.missions.filter { it.period == MissionPeriod.DIARIA }
+    val totalLessonsDone = AcademyContent.lessons.count { it.id in profile.completedLessonIds }
+    val totalCodeDone = profile.codeChallengesCompleted.toInt().coerceAtMost(AcademyContent.codeChallenges.size)
+    val totalAchDone = AcademyContent.achievements.count { it.id in profile.unlockedAchievements }
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -144,22 +158,29 @@ fun HomeScreen(
                                 XpProgressBar(xpFraction, Modifier.width(130.dp))
                             }
                         }
-                        if (isAdmin) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = VexoraPurple.copy(alpha = 0.25f),
-                                border = BorderStroke(1.dp, VexoraPurple),
-                                modifier = Modifier
-                                    .testTag("open_admin_button")
-                                    .clickable(onClick = onOpenAdmin),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            HeartsHudPill(heartsState = heartsState, onClick = onContinueLearning)
+                            if (isAdmin) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = VexoraPurple.copy(alpha = 0.25f),
+                                    border = BorderStroke(1.dp, VexoraPurple),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("open_admin_button")
+                                        .clickable(onClick = onOpenAdmin),
                                 ) {
-                                    Icon(Icons.Default.AdminPanelSettings, "Panel Admin", tint = VexoraGold, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Admin", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Default.AdminPanelSettings, "Panel Admin", tint = VexoraGold, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Admin", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                    }
                                 }
                             }
                         }
@@ -237,6 +258,33 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // 2.5 Quick Mastery Strip
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HomeQuickStatPill(
+                        label = "Lecciones",
+                        value = "$totalLessonsDone/${AcademyContent.lessons.size}",
+                        color = VexoraCyan,
+                        modifier = Modifier.weight(1f).clickable(onClick = onContinueLearning),
+                    )
+                    HomeQuickStatPill(
+                        label = "Exámenes",
+                        value = "${profile.examsCompleted}",
+                        color = VexoraPurple,
+                        modifier = Modifier.weight(1f).clickable(onClick = onOpenExams),
+                    )
+                    HomeQuickStatPill(
+                        label = "Retos • Logros",
+                        value = "$totalCodeDone/${AcademyContent.codeChallenges.size} • $totalAchDone/${AcademyContent.achievements.size}",
+                        color = VexoraGold,
+                        modifier = Modifier.weight(1f).clickable(onClick = onOpenMissions),
+                    )
                 }
             }
 
@@ -326,7 +374,7 @@ fun HomeScreen(
                 }
             }
 
-            // 5. Nuestras Academias (7 glowing color-coded subject cards)
+            // 5. Nuestras Academias (8 glowing color-coded subject cards)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -339,11 +387,18 @@ fun HomeScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = VexoraTextPrimary,
                         )
-                        Text(
-                            text = "Nivel 1-100",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = VexoraCyan,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = VexoraCyan.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, VexoraCyan.copy(alpha = 0.55f)),
+                        ) {
+                            Text(
+                                text = "${AcademyContent.subjects.size} Academias • ${AcademyContent.lessons.size} Lecciones",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraCyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(AcademyContent.subjects, key = { it.id }) { subject ->
@@ -440,7 +495,7 @@ fun HomeScreen(
                                 color = VexoraGold,
                             )
                             Text(
-                                text = "${AcademyContent.questions.size} preguntas • 7 academias • ${profile.examsCompleted} hechos",
+                                text = "${AcademyContent.questions.size} preguntas • ${AcademyContent.subjects.size} academias • ${profile.examsCompleted} hechos",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                             )
@@ -560,19 +615,19 @@ fun HomeScreen(
                         }
                     }
 
-                    GlassCard(glowColor = VexoraCyan, modifier = Modifier.weight(1f), onClick = onOpenAi) {
+                    GlassCard(glowColor = activeVoice.accentColor, modifier = Modifier.weight(1f), onClick = onOpenAi) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("Prof. Vexor", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraGold)
-                            VirtualTeacherAvatar(size = 76.dp, isActive = true)
-                            Text("Maestro Virtual • Voz IA", style = MaterialTheme.typography.labelSmall, color = VexoraCyan, textAlign = TextAlign.Center)
+                            Text(activeVoice.personaName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = activeVoice.accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            VirtualTeacherAvatar(size = 76.dp, isActive = true, accentColor = activeVoice.accentColor)
+                            Text("Voz ${activeVoice.label} • IA en vivo", style = MaterialTheme.typography.labelSmall, color = VexoraCyan, textAlign = TextAlign.Center)
                             NeonGameButton(
                                 text = "Entrar a Clase »",
                                 startColor = VexoraViolet,
-                                endColor = VexoraPurple,
+                                endColor = activeVoice.accentColor,
                                 modifier = Modifier.fillMaxWidth(),
                                 testTag = "home_ai_button",
                                 onClick = onOpenAi,
@@ -582,6 +637,41 @@ fun HomeScreen(
                 }
             }
             item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun HomeQuickStatPill(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.minimumInteractiveComponentSize(),
+        shape = RoundedCornerShape(14.dp),
+        color = color.copy(alpha = 0.13f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = color,
+                maxLines = 1,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = VexoraTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

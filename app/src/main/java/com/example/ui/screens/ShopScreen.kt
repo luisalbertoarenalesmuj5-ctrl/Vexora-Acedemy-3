@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.StatsTopPills
+import com.example.ui.components.XpProgressBar
 import com.example.ui.theme.VexoraAmber
 import com.example.ui.theme.VexoraBorder
 import com.example.ui.theme.VexoraCyan
@@ -73,10 +75,25 @@ fun ShopScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ownedTotal = AcademyContent.shopItems.count { it.id in profile.ownedItemIds }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Tienda Virtual Vexora", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
                     Text("Usa únicamente las monedas y gemas ganadas estudiando y jugando.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
                     StatsTopPills(profile.coins, profile.gems, profile.streakDays, onShopClick = {})
+                    GlassCard(glowColor = VexoraGold) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Colección desbloqueada", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
+                                Text("$ownedTotal / ${AcademyContent.shopItems.size}", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
+                            }
+                            XpProgressBar(
+                                ownedTotal.toFloat() / AcademyContent.shopItems.size.coerceAtLeast(1).toFloat(),
+                                Modifier.fillMaxWidth(),
+                                VexoraGold,
+                                VexoraCyan,
+                            )
+                        }
+                    }
                 }
             }
             item {
@@ -156,7 +173,7 @@ private fun CategoryChip(label: String, active: Boolean, onClick: () -> Unit) {
         shape = RoundedCornerShape(50),
         color = if (active) VexoraCyan.copy(alpha = 0.25f) else VexoraSurface,
         border = BorderStroke(1.dp, if (active) VexoraCyan else VexoraBorder),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.minimumInteractiveComponentSize().clickable(onClick = onClick),
     ) {
         Text(
             text = label,

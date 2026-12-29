@@ -280,7 +280,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = "Explora 7 academias interactivas, sube del nivel 1 al 100, supera exámenes, desbloquea certificados y aprende con VEXORA AI.",
+                            text = "Explora 8 academias interactivas, sube del nivel 1 al 100, supera exámenes, desbloquea certificados y aprende con VEXORA AI.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = VexoraTextSecondary,
                             textAlign = TextAlign.Center,
@@ -291,7 +291,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            FeatureMiniBadge(Icons.Default.School, "7 Academias", VexoraCyan)
+                            FeatureMiniBadge(Icons.Default.School, "8 Academias", VexoraCyan)
                             FeatureMiniBadge(Icons.Default.Public, "Mundo 3D", VexoraPurple)
                             FeatureMiniBadge(Icons.Default.AutoAwesome, "VEXORA AI", VexoraGold)
                             FeatureMiniBadge(Icons.Default.EmojiEvents, "Nivel 1-100", VexoraEmerald)

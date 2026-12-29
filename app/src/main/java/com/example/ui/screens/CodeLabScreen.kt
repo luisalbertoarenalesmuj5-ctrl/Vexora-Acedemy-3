@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,10 @@ fun CodeLabScreen(
     var outputText by remember(selectedChallenge) { mutableStateOf("Consola lista. Pulsa «Ejecutar» para probar tu código de forma segura.") }
     var lastPassed by remember(selectedChallenge) { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(selectedChallenge.language) }
-    val languages = listOf("HTML", "CSS", "JavaScript", "Python", "Java", "C++")
+    val languages = listOf("HTML", "CSS", "JavaScript", "Python", "Java", "C++", "SQL")
+    val doneCodeCount = remember(profile.completedLessonIds) {
+        AcademyContent.codeChallenges.count { "code_${it.id}" in profile.completedLessonIds }
+    }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -91,6 +95,18 @@ fun CodeLabScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Laboratorio de Código", style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
                         Text("Entorno seguro de práctica y desafíos interactivos", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = VexoraEmerald.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, VexoraEmerald.copy(alpha = 0.6f)),
+                    ) {
+                        Text(
+                            text = "$doneCodeCount/${AcademyContent.codeChallenges.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VexoraEmerald,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
                     }
                 }
             }
@@ -133,7 +149,7 @@ fun CodeLabScreen(
                             shape = RoundedCornerShape(50),
                             color = if (selectedLanguage == lang) VexoraCyan.copy(alpha = 0.25f) else VexoraVoid.copy(alpha = 0.6f),
                             border = BorderStroke(1.dp, if (selectedLanguage == lang) VexoraCyan else VexoraBorder),
-                            modifier = Modifier.clickable { selectedLanguage = lang },
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable { selectedLanguage = lang },
                         ) {
                             Text(
                                 text = lang,

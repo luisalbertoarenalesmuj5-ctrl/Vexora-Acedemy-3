@@ -406,7 +406,7 @@ class VexoraViewModel(
     fun toggleFavoriteSubject(subjectId: String) {
         val profile = currentProfile() ?: return
         val current = profile.favoriteSubjects.toMutableList()
-        if (subjectId in current) current.remove(subjectId) else if (current.size < 7) current.add(subjectId)
+        if (subjectId in current) current.remove(subjectId) else if (current.size < 8) current.add(subjectId)
         updateWithLevelCheck(profile, mutableMapOf("favoriteSubjects" to current))
     }
 

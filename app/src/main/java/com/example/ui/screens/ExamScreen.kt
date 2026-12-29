@@ -31,7 +31,9 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,10 +45,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,17 +62,25 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.core.VexoraHeartsManager
+import com.example.core.rememberVexoraHearts
+import com.example.core.rememberVexoraSpeaker
 import com.example.data.AcademyContent
 import com.example.model.CustomQuestion
 import com.example.model.InteractiveQuestion
 import com.example.model.QuestionType
 import com.example.ui.components.GlassCard
+import com.example.ui.components.HeartsHudPill
+import com.example.ui.components.HeartsRow
 import com.example.ui.components.NeonGameButton
+import com.example.ui.components.OutOfHeartsCard
 import com.example.ui.components.VirtualTeacherAvatar
+import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.XpProgressBar
 import com.example.ui.theme.VexoraAmber
 import com.example.ui.theme.VexoraBorder
@@ -86,6 +98,13 @@ import com.example.ui.theme.VexoraViolet
 import com.example.ui.theme.VexoraVoid
 import kotlinx.coroutines.delay
 
+private data class ExamAnswerRecord(
+    val question: InteractiveQuestion,
+    val userAnswer: String,
+    val correctAnswer: String,
+    val isCorrect: Boolean,
+)
+
 @Composable
 fun ExamScreen(
     subjectId: String,
@@ -99,6 +118,9 @@ fun ExamScreen(
     onBack: () -> Unit,
     onFinishExam: (subjectId: String, title: String, score: Int, total: Int, durationSeconds: Int) -> Unit,
 ) {
+    val context = LocalContext.current
+    val heartsState = rememberVexoraHearts()
+    val speaker = rememberVexoraSpeaker()
     val subjectName = if (subjectId == "all") "Examen Mixto Vexora" else "Examen: ${AcademyContent.subjectById(subjectId).name}"
     val pool = remember(subjectId, customQuestions) {
         val base = AcademyContent.questionsForSubject(subjectId)
@@ -144,15 +166,18 @@ fun ExamScreen(
     var finished by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var savedOnce by remember { mutableStateOf(false) }
+    val answerRecords = remember { mutableStateListOf<ExamAnswerRecord>() }
 
     val filteredPool = remember(pool, selectedDifficulty) {
         if (selectedDifficulty == "Todas") pool else pool.filter { it.difficulty.equals(selectedDifficulty, ignoreCase = true) }.ifEmpty { pool }
     }
 
     fun startStandardExam() {
+        if (VexoraHeartsManager.refresh(context).isLockedOut) return
         val shuffled = filteredPool.shuffled()
         val chosen = if (selectedCount <= 0) shuffled else shuffled.take(selectedCount.coerceAtMost(shuffled.size))
         onClearPreloadedAi()
+        speaker.stop()
         isAiGeneratedRun = false
         activeQuestions = chosen
         currentIndex = 0
@@ -167,6 +192,7 @@ fun ExamScreen(
         finished = false
         elapsedSeconds = 0
         savedOnce = false
+        answerRecords.clear()
         examStarted = true
     }
 
@@ -186,13 +212,14 @@ fun ExamScreen(
             finished = false
             elapsedSeconds = 0
             savedOnce = false
+            answerRecords.clear()
             examStarted = true
         }
     }
 
-    LaunchedEffect(examStarted, timerEnabled, finished) {
-        if (examStarted && timerEnabled && !finished) {
-            while (!finished && timerEnabled) {
+    LaunchedEffect(examStarted, timerEnabled, finished, heartsState.isLockedOut) {
+        if (examStarted && timerEnabled && !finished && !heartsState.isLockedOut) {
+            while (!finished && timerEnabled && !heartsState.isLockedOut) {
                 delay(1000L)
                 elapsedSeconds++
             }
@@ -237,8 +264,9 @@ fun ExamScreen(
                             color = VexoraCyan,
                         )
                     }
-                    if (examStarted && !finished) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HeartsHudPill(heartsState = heartsState)
+                        if (examStarted && !finished && !heartsState.isLockedOut) {
                             if (combo >= 2) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
@@ -268,7 +296,23 @@ fun ExamScreen(
                 }
             }
 
-            if (!examStarted) {
+            if (heartsState.isLockedOut && !finished) {
+                item {
+                    OutOfHeartsCard(
+                        heartsState = heartsState,
+                        onOpenTeacher = {
+                            onClearPreloadedAi()
+                            speaker.stop()
+                            onAskTeacher("Me quedé sin corazones en $subjectName. Ayúdame a repasar con ejemplos claros mientras se recargan mis 5 corazones.")
+                        },
+                        onClose = {
+                            onClearPreloadedAi()
+                            speaker.stop()
+                            onBack()
+                        },
+                    )
+                }
+            } else if (!examStarted) {
                 // Pre-exam Pro Setup Panel
                 item {
                     GlassCard(glowColor = VexoraCyan, cornerRadius = 22.dp) {
@@ -282,7 +326,7 @@ fun ExamScreen(
                                         shape = RoundedCornerShape(50),
                                         color = if (active) VexoraCyan.copy(alpha = 0.25f) else VexoraSurface,
                                         border = BorderStroke(1.2.dp, if (active) VexoraCyan else VexoraBorder),
-                                        modifier = Modifier.clickable { selectedDifficulty = diff },
+                                        modifier = Modifier.minimumInteractiveComponentSize().clickable { selectedDifficulty = diff },
                                     ) {
                                         Text(
                                             text = "$diff ($count)",
@@ -302,7 +346,7 @@ fun ExamScreen(
                                         shape = RoundedCornerShape(14.dp),
                                         color = if (active) VexoraPurple.copy(alpha = 0.35f) else VexoraSurface,
                                         border = BorderStroke(1.2.dp, if (active) VexoraPurple else VexoraBorder),
-                                        modifier = Modifier.weight(1f).clickable { selectedCount = value },
+                                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable { selectedCount = value },
                                     ) {
                                         Text(
                                             text = label,
@@ -345,9 +389,9 @@ fun ExamScreen(
                     GlassCard(glowColor = VexoraPurple, cornerRadius = 22.dp) {
                         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                VirtualTeacherAvatar(size = 54.dp, isActive = isGeneratingAiExam)
+                                VirtualTeacherAvatar(size = 54.dp, isActive = isGeneratingAiExam, accentColor = speaker.preset.accentColor)
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Examen Infinito con Prof. Vexor", style = MaterialTheme.typography.titleMedium, color = VexoraGold)
+                                    Text("Examen Infinito con ${speaker.personaName}", style = MaterialTheme.typography.titleMedium, color = VexoraGold)
                                     Text(
                                         "Genera 5 preguntas inéditas usando Gemini adaptadas a tu nivel.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -455,10 +499,10 @@ fun ExamScreen(
                             )
 
                             NeonGameButton(
-                                text = "Repasar con Prof. Vexor",
+                                text = "Repasar con ${speaker.personaName}",
                                 icon = Icons.Default.Psychology,
                                 startColor = VexoraViolet,
-                                endColor = VexoraPurple,
+                                endColor = speaker.preset.accentColor,
                                 modifier = Modifier.fillMaxWidth(),
                                 testTag = "exam_review_teacher_button",
                                 onClick = {
@@ -478,6 +522,7 @@ fun ExamScreen(
                                     testTag = "exam_retry_button",
                                     onClick = {
                                         onClearPreloadedAi()
+                                        speaker.stop()
                                         examStarted = false
                                     },
                                 )
@@ -489,8 +534,57 @@ fun ExamScreen(
                                     testTag = "exam_done_button",
                                     onClick = {
                                         onClearPreloadedAi()
+                                        speaker.stop()
                                         onBack()
                                     },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Detailed Answer Review
+                if (answerRecords.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Revisión de respuestas (${answerRecords.count { it.isCorrect }}/${answerRecords.size})",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = VexoraTextPrimary,
+                        )
+                    }
+                    items(answerRecords) { rec ->
+                        GlassCard(glowColor = if (rec.isCorrect) VexoraEmerald else VexoraRose, cornerRadius = 18.dp) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(
+                                        imageVector = if (rec.isCorrect) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = if (rec.isCorrect) VexoraEmerald else VexoraRose,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = rec.question.prompt,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = VexoraTextPrimary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Text(
+                                    text = "Tu respuesta: ${rec.userAnswer}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (rec.isCorrect) VexoraEmerald else VexoraRose,
+                                )
+                                if (!rec.isCorrect) {
+                                    Text(
+                                        text = "Correcta: ${rec.correctAnswer}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VexoraGold,
+                                    )
+                                }
+                                Text(
+                                    text = rec.question.explanation,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = VexoraTextSecondary,
                                 )
                             }
                         }
@@ -499,48 +593,108 @@ fun ExamScreen(
             } else {
                 // Active Exam Question
                 item {
-                    XpProgressBar(
-                        progress = (currentIndex + if (answered) 1 else 0).toFloat() / activeQuestions.size.coerceAtLeast(1).toFloat(),
-                        modifier = Modifier.fillMaxWidth(),
-                        startColor = VexoraPurple,
-                        endColor = VexoraCyan,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Aciertos: $score/${activeQuestions.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = VexoraEmerald,
+                            )
+                            HeartsRow(hearts = heartsState.hearts, maxHearts = VexoraHeartsManager.MAX_HEARTS, iconSize = 19.dp)
+                        }
+                        XpProgressBar(
+                            progress = (currentIndex + if (answered) 1 else 0).toFloat() / activeQuestions.size.coerceAtLeast(1).toFloat(),
+                            modifier = Modifier.fillMaxWidth(),
+                            startColor = VexoraPurple,
+                            endColor = VexoraCyan,
+                        )
+                    }
                 }
 
                 item {
                     GlassCard(glowColor = VexoraCyan) {
                         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Surface(color = VexoraPurple.copy(alpha = 0.25f), shape = RoundedCornerShape(50)) {
-                                    Text(
-                                        text = when (currentQ.type) {
-                                            QuestionType.MULTIPLE_CHOICE -> "Opción múltiple"
-                                            QuestionType.TRUE_FALSE -> "Verdadero o falso"
-                                            QuestionType.WRITTEN -> "Respuesta escrita"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = VexoraCyan,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    )
-                                }
-                                Surface(
-                                    color = when (currentQ.difficulty) {
-                                        "Avanzado" -> VexoraRose.copy(alpha = 0.22f)
-                                        "Intermedio" -> VexoraGold.copy(alpha = 0.22f)
-                                        else -> VexoraEmerald.copy(alpha = 0.22f)
-                                    },
-                                    shape = RoundedCornerShape(50),
-                                ) {
-                                    Text(
-                                        text = currentQ.difficulty,
-                                        style = MaterialTheme.typography.labelSmall,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(color = VexoraPurple.copy(alpha = 0.25f), shape = RoundedCornerShape(50)) {
+                                        Text(
+                                            text = when (currentQ.type) {
+                                                QuestionType.MULTIPLE_CHOICE -> "Opción múltiple"
+                                                QuestionType.TRUE_FALSE -> "Verdadero o falso"
+                                                QuestionType.WRITTEN -> "Respuesta escrita"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VexoraCyan,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    Surface(
                                         color = when (currentQ.difficulty) {
-                                            "Avanzado" -> VexoraRose
-                                            "Intermedio" -> VexoraGold
-                                            else -> VexoraEmerald
+                                            "Avanzado" -> VexoraRose.copy(alpha = 0.22f)
+                                            "Intermedio" -> VexoraGold.copy(alpha = 0.22f)
+                                            else -> VexoraEmerald.copy(alpha = 0.22f)
                                         },
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(50),
+                                    ) {
+                                        Text(
+                                            text = currentQ.difficulty,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = when (currentQ.difficulty) {
+                                                "Avanzado" -> VexoraRose
+                                                "Intermedio" -> VexoraGold
+                                                else -> VexoraEmerald
+                                            },
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    VoiceWaveVisualizer(
+                                        isActive = speaker.isSpeaking && speaker.speakingId == "exam_q_$currentIndex",
+                                        color = speaker.preset.accentColor,
                                     )
+                                    IconButton(
+                                        modifier = Modifier.testTag("exam_read_question_button"),
+                                        onClick = {
+                                            val key = "exam_q_$currentIndex"
+                                            if (speaker.isSpeaking && speaker.speakingId == key) {
+                                                speaker.stop()
+                                            } else {
+                                                val textToRead = buildString {
+                                                    append(currentQ.prompt)
+                                                    if (currentQ.options.isNotEmpty()) {
+                                                        append(". Opciones: ")
+                                                        append(currentQ.options.joinToString(". "))
+                                                    }
+                                                    if (answered) {
+                                                        append(". ")
+                                                        append(if (isLastCorrect) "Respuesta correcta. " else "Respuesta incorrecta. ")
+                                                        append(currentQ.explanation)
+                                                    }
+                                                }
+                                                speaker.speak(key, textToRead)
+                                            }
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = if (speaker.isSpeaking && speaker.speakingId == "exam_q_$currentIndex") {
+                                                Icons.Default.StopCircle
+                                            } else {
+                                                Icons.Default.RecordVoiceOver
+                                            },
+                                            contentDescription = "Escuchar pregunta con ${speaker.personaName}",
+                                            tint = speaker.preset.accentColor,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
                                 }
                             }
                             Text(currentQ.prompt, style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
@@ -617,6 +771,17 @@ fun ExamScreen(
                                             } else {
                                                 selectedOption == currentQ.correctIndex
                                             }
+                                            val chosenText = if (currentQ.type == QuestionType.WRITTEN) {
+                                                writtenAnswer.trim()
+                                            } else {
+                                                currentQ.options.getOrNull(selectedOption).orEmpty()
+                                            }
+                                            val correctLabel = if (currentQ.type == QuestionType.WRITTEN) {
+                                                currentQ.correctText
+                                            } else {
+                                                currentQ.options.getOrNull(currentQ.correctIndex).orEmpty()
+                                            }
+                                            answerRecords.add(ExamAnswerRecord(currentQ, chosenText, correctLabel, ok))
                                             isLastCorrect = ok
                                             if (ok) {
                                                 score++
@@ -624,6 +789,7 @@ fun ExamScreen(
                                                 if (combo > maxCombo) maxCombo = combo
                                             } else {
                                                 combo = 0
+                                                VexoraHeartsManager.loseHeart(context)
                                             }
                                             answered = true
                                         },

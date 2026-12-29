@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -130,7 +131,7 @@ fun RankingScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = if (active) VexoraElectricBlue else VexoraSurface,
                             border = BorderStroke(1.dp, if (active) VexoraCyan else VexoraBorder),
-                            modifier = Modifier.weight(1f).clickable { selectedTab = idx },
+                            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable { selectedTab = idx },
                         ) {
                             Text(
                                 text = label,
@@ -157,6 +158,39 @@ fun RankingScreen(
                         }
                     }
                 } else {
+                    val myIndex = sortedEntries.indexOfFirst { it.userId == currentUserId }
+                    if (myIndex >= 0) {
+                        val me = sortedEntries[myIndex]
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = VexoraGold.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, VexoraGold.copy(alpha = 0.65f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Tu posición actual: #${myIndex + 1}", style = MaterialTheme.typography.titleSmall, color = VexoraGold)
+                                    Text(
+                                        "${formatNumber(if (selectedTab == 1) me.weeklyXp else me.xp)} XP",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = VexoraCyan,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (sortedEntries.size >= 2) {
+                        item {
+                            TopThreePodiumCard(
+                                entries = sortedEntries.take(3),
+                                weekly = selectedTab == 1,
+                            )
+                        }
+                    }
                     itemsIndexed(sortedEntries, key = { _, e -> e.userId }) { idx, entry ->
                         val isMe = entry.userId == currentUserId
                         val medalColor = when (idx) {
@@ -345,5 +379,61 @@ fun RankingScreen(
             },
             dismissButton = { TextButton(onClick = { reportTarget = null }) { Text("Cancelar", color = VexoraTextSecondary) } },
         )
+    }
+}
+
+@Composable
+private fun TopThreePodiumCard(
+    entries: List<LeaderboardEntry>,
+    weekly: Boolean,
+) {
+    GlassCard(glowColor = VexoraGold) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = VexoraGold, modifier = Modifier.size(18.dp))
+                Text("Podio de Campeones", style = MaterialTheme.typography.titleSmall, color = VexoraGold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                // Visual order: #2, #1 (tallest center), #3
+                val order = listOfNotNull(entries.getOrNull(1)?.let { 2 to it }, entries.getOrNull(0)?.let { 1 to it }, entries.getOrNull(2)?.let { 3 to it })
+                order.forEach { (rank, entry) ->
+                    val medalColor = when (rank) {
+                        1 -> VexoraGold
+                        2 -> Color(0xFFCBD5E1)
+                        else -> VexoraAmber
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = medalColor.copy(alpha = if (rank == 1) 0.18f else 0.10f),
+                        border = BorderStroke(if (rank == 1) 1.5.dp else 1.dp, medalColor.copy(alpha = 0.7f)),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = if (rank == 1) 14.dp else 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text("#$rank", style = MaterialTheme.typography.labelLarge, color = medalColor)
+                            AvatarBadge(entry.avatarId, size = if (rank == 1) 48.dp else 40.dp)
+                            Text(
+                                text = entry.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextPrimary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "${formatNumber(if (weekly) entry.weeklyXp else entry.xp)} XP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = medalColor,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

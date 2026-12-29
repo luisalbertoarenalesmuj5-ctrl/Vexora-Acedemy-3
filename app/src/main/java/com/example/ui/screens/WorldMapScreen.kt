@@ -64,8 +64,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.core.VexoraVoicePrefs
 import com.example.data.AcademyContent
 import com.example.model.LevelCalculator
 import com.example.model.StudentProfile
@@ -94,11 +97,21 @@ fun WorldMapScreen(
     onOpenCodeLab: () -> Unit = {},
     onOpenAi: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    VexoraVoicePrefs.ensureLoaded(context)
+    val activeVoice by VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val playerLevel = LevelCalculator.levelFromXp(profile.xp.toInt())
     val zones = AcademyContent.worldZones
     val totalLessons = AcademyContent.lessons.size
     val totalDone = AcademyContent.lessons.count { it.id in profile.completedLessonIds }
     val globalProgress = if (totalLessons == 0) 0f else totalDone.toFloat() / totalLessons.toFloat()
+    val academyZones = remember(zones) { zones.filterNot { it.subjectId.startsWith("special_") } }
+    val masteredIslands = remember(profile.completedLessonIds, academyZones) {
+        academyZones.count { z ->
+            val ls = AcademyContent.lessonsForSubject(z.subjectId)
+            ls.isNotEmpty() && ls.all { it.id in profile.completedLessonIds }
+        }
+    }
 
     // Recommend the first unlocked academy zone that isn't yet 100% conquered
     val heroZoneId = remember(profile.completedLessonIds, playerLevel) {
@@ -132,7 +145,7 @@ fun WorldMapScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Mundo Vexora 3D", style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
-                    Text("10 zonas interactivas • ¡Conquista cada isla jugando!", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                    Text("${zones.size} zonas interactivas • $masteredIslands/${academyZones.size} islas dominadas", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
                 }
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -186,14 +199,14 @@ fun WorldMapScreen(
                     ),
             )
 
-            // Tall scrollable adventure trail across all 10 floating islands
+            // Tall scrollable adventure trail across all floating islands
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
             ) {
                 val mapWidth = maxWidth
-                val mapHeight = 860.dp
+                val mapHeight = 960.dp
                 val mapW = constraints.maxWidth.toFloat()
                 val mapH = with(androidx.compose.ui.platform.LocalDensity.current) { mapHeight.toPx() }
 
@@ -272,7 +285,7 @@ fun WorldMapScreen(
                         }
                     }
 
-                    // Render all 10 interactive node pins
+                    // Render all interactive node pins
                     zones.forEach { zone ->
                         val locked = playerLevel < zone.unlockLevel
                         val isSpecial = zone.subjectId.startsWith("special_")
@@ -291,7 +304,7 @@ fun WorldMapScreen(
                         }
                         val shortLabel = when (zone.subjectId) {
                             "special_codelab" -> "Code Lab"
-                            "special_ai" -> "Prof. Vexor"
+                            "special_ai" -> activeVoice.personaName
                             "special_exam" -> "Torre Final"
                             else -> subject?.shortName ?: zone.name
                         }
@@ -480,10 +493,10 @@ fun WorldMapScreen(
                         }
                         "special_ai" -> {
                             NeonGameButton(
-                                text = "Entrar con Prof. Vexor",
+                                text = "Entrar con ${activeVoice.personaName}",
                                 icon = Icons.Default.Psychology,
                                 startColor = VexoraGold,
-                                endColor = VexoraPurple,
+                                endColor = activeVoice.accentColor,
                                 textColor = VexoraVoid,
                                 modifier = Modifier.weight(1f),
                                 testTag = "enter_selected_zone_button",

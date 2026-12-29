@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -102,6 +103,7 @@ fun subjectIcon(iconKey: String): ImageVector = when (iconKey) {
     "globe" -> Icons.Default.Public
     "english" -> Icons.Default.Translate
     "tech" -> Icons.Default.Memory
+    "finance" -> Icons.Default.TrendingUp
     else -> Icons.Default.AutoAwesome
 }
 
@@ -706,23 +708,32 @@ fun VirtualTeacherAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 64.dp,
     isActive: Boolean = false,
+    accentColor: Color = VexoraCyan,
 ) {
     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_maestro_virtual) else null
     val infinite = rememberInfiniteTransition(label = "teacher_aura")
     val glow by infinite.animateFloat(
-        initialValue = if (isActive) 0.7f else 0.45f,
+        initialValue = if (isActive) 0.72f else 0.45f,
         targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(if (isActive) 750 else 1800), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(if (isActive) 650 else 1800), RepeatMode.Reverse),
         label = "teacher_glow",
     )
-    val scale = if (isActive) 1.04f else 1.0f
+    val animatedScale by animateFloatAsState(
+        targetValue = if (isActive) 1.07f else 1.0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "teacher_scale",
+    )
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = animatedScale
+                scaleY = animatedScale
+            }
             .shadow(
-                elevation = if (isActive) 16.dp else 10.dp,
+                elevation = if (isActive) 18.dp else 10.dp,
                 shape = CircleShape,
-                ambientColor = VexoraCyan.copy(alpha = glow),
+                ambientColor = accentColor.copy(alpha = glow),
                 spotColor = VexoraGold.copy(alpha = glow),
             )
             .clip(CircleShape)
@@ -730,8 +741,8 @@ fun VirtualTeacherAvatar(
             .border(
                 width = if (isActive) 3.dp else 2.2.dp,
                 brush = Brush.linearGradient(
-                    if (isActive) listOf(VexoraGoldLight, VexoraCyan, VexoraPurple)
-                    else listOf(VexoraCyan.copy(alpha = glow), VexoraGold.copy(alpha = glow), VexoraPurple.copy(alpha = glow))
+                    if (isActive) listOf(VexoraGoldLight, accentColor, VexoraPurple)
+                    else listOf(accentColor.copy(alpha = glow), VexoraGold.copy(alpha = glow), VexoraPurple.copy(alpha = glow))
                 ),
                 shape = CircleShape,
             ),
@@ -739,12 +750,48 @@ fun VirtualTeacherAvatar(
     ) {
         AsyncImage(
             model = R.drawable.img_maestro_virtual,
-            contentDescription = "Profesor Vexor, Maestro Virtual",
+            contentDescription = "Maestro Virtual Vexora",
             placeholder = previewPainter,
             error = previewPainter,
-            modifier = Modifier.fillMaxSize().then(if (scale != 1f) Modifier else Modifier),
+            modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
+    }
+}
+
+@Composable
+fun VoiceWaveVisualizer(
+    isActive: Boolean,
+    color: Color = VexoraCyan,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "voice_wave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+        label = "wave_phase",
+    )
+    Row(
+        modifier = modifier.height(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val offsets = remember { listOf(0f, 1.1f, 2.2f, 3.3f, 4.4f) }
+        offsets.forEach { offset ->
+            val h = if (isActive) {
+                (5f + 12f * ((sin(phase + offset) + 1f) / 2f)).dp
+            } else {
+                4.dp
+            }
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(h)
+                    .clip(RoundedCornerShape(50))
+                    .background(color.copy(alpha = if (isActive) 0.95f else 0.35f)),
+            )
+        }
     }
 }
 

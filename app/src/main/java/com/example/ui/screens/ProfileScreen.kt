@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,6 +59,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.core.MaestroSpeed
+import com.example.core.MaestroVoicePreset
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
@@ -68,6 +71,7 @@ import com.example.model.StudentProfile
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
+import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.RadialLevelRing
 import com.example.ui.components.formatNumber
 import com.example.ui.theme.VexoraBorder
@@ -135,10 +139,11 @@ fun ProfileScreen(
 
             // Stats summary
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatMiniCard("Lecciones", "${profile.completedLessonIds.size}", VexoraCyan, Modifier.weight(1f))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatMiniCard("Lecciones", "${profile.completedLessonIds.size}/${AcademyContent.lessons.size}", VexoraCyan, Modifier.weight(1f))
                     StatMiniCard("Exámenes", "${profile.examsCompleted}", VexoraPurple, Modifier.weight(1f))
-                    StatMiniCard("Logros", "${profile.unlockedAchievements.size}", VexoraGold, Modifier.weight(1f))
+                    StatMiniCard("Retos", "${profile.codeChallengesCompleted.toInt().coerceAtMost(AcademyContent.codeChallenges.size)}/${AcademyContent.codeChallenges.size}", VexoraEmerald, Modifier.weight(1f))
+                    StatMiniCard("Logros", "${profile.unlockedAchievements.size}/${AcademyContent.achievements.size}", VexoraGold, Modifier.weight(1f))
                 }
             }
 
@@ -154,7 +159,7 @@ fun ProfileScreen(
                                     shape = RoundedCornerShape(50),
                                     color = if (fav) subject.color.copy(alpha = 0.35f) else VexoraVoid,
                                     border = BorderStroke(1.dp, if (fav) subject.color else VexoraBorder),
-                                    modifier = Modifier.clickable { onToggleFavorite(subject.id) },
+                                    modifier = Modifier.minimumInteractiveComponentSize().clickable { onToggleFavorite(subject.id) },
                                 ) {
                                     Text(subject.shortName, style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
@@ -209,10 +214,34 @@ fun ProfileScreen(
                         if (examResults.isEmpty()) {
                             Text("Todavía no has completado exámenes.", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
                         } else {
-                            examResults.take(6).forEach { r ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(r.title, style = MaterialTheme.typography.bodySmall, color = VexoraTextPrimary, modifier = Modifier.weight(1f))
-                                    Text("${r.score}/${r.totalQuestions} (+${r.xpEarned} XP)", style = MaterialTheme.typography.labelSmall, color = VexoraEmerald)
+                            examResults.take(8).forEach { r ->
+                                val pct = if (r.totalQuestions > 0) ((r.score * 100) / r.totalQuestions).toInt() else 0
+                                val badgeColor = when {
+                                    pct >= 90 -> VexoraGold
+                                    pct >= 60 -> VexoraEmerald
+                                    else -> VexoraRose
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(r.title, style = MaterialTheme.typography.bodySmall, color = VexoraTextPrimary)
+                                        Text("${r.score}/${r.totalQuestions} aciertos • +${r.xpEarned} XP", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = badgeColor.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f)),
+                                    ) {
+                                        Text(
+                                            text = "$pct%",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = badgeColor,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -289,9 +318,9 @@ fun ProfileScreen(
                                     Text("Permiso de voz (Android)", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
                                     Text(
                                         text = voiceInput.statusMessage ?: if (voiceInput.hasPermission) {
-                                            "Permitido • Puedes hablar con Prof. Vexor en lecciones y chat."
+                                            "Permitido • Puedes hablar con ${speaker.personaName} en lecciones, exámenes y chat."
                                         } else {
-                                            "Activa el micrófono para hablar con Prof. Vexor."
+                                            "Activa el micrófono para hablar con ${speaker.personaName}."
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (voiceInput.hasPermission) VexoraEmerald else VexoraGold,
@@ -320,35 +349,115 @@ fun ProfileScreen(
                             }
                         }
 
-                        // Voice speaker test button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        // Ultra Pro Voice Studio: Hombre / Mujer / Joven / Sabio / Futurista + Speed
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = VexoraVoid,
+                            border = BorderStroke(1.dp, speaker.preset.accentColor.copy(alpha = 0.65f)),
+                            modifier = Modifier.fillMaxWidth().testTag("settings_voice_studio_card"),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (speaker.isSpeaking) Icons.Default.StopCircle else Icons.Default.RecordVoiceOver,
-                                    contentDescription = "Voz del Maestro",
-                                    tint = VexoraCyan,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Probar voz de Prof. Vexor", color = VexoraTextPrimary)
-                            }
-                            TextButton(
-                                modifier = Modifier.testTag("settings_test_voice_button"),
-                                onClick = {
-                                    if (speaker.isSpeaking) {
-                                        speaker.stop()
-                                    } else {
-                                        speaker.speak(
-                                            "settings_test",
-                                            "Hola, soy el profesor Vexor. Estoy siempre activo en todas tus lecciones para ayudarte a aprender y ganar experiencia.",
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Estudio de Voz • ${speaker.personaName}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = speaker.preset.accentColor,
+                                        )
+                                        Text(
+                                            text = if (speaker.spanishVoicesCount > 0) {
+                                                "${speaker.preset.label} • ${speaker.speed.label} • ${speaker.spanishVoicesCount} voces ES listas"
+                                            } else {
+                                                "${speaker.preset.label} • ${speaker.speed.label} • Voz adaptable ES"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = VexoraTextSecondary,
                                         )
                                     }
-                                },
-                            ) {
-                                Text(if (speaker.isSpeaking) "Parar" else "Probar", color = if (speaker.isSpeaking) VexoraGold else VexoraCyan)
+                                    VoiceWaveVisualizer(
+                                        isActive = speaker.isSpeaking,
+                                        color = speaker.preset.accentColor,
+                                    )
+                                }
+
+                                // Voice preset chips (Hombre, Mujer, Joven, Sabio, Futurista)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(MaestroVoicePreset.entries) { preset ->
+                                        val selected = preset == speaker.preset
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (selected) preset.accentColor.copy(alpha = 0.25f) else VexoraSurface,
+                                            border = BorderStroke(1.2.dp, if (selected) preset.accentColor else VexoraBorder),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable { speaker.selectPreset(preset, preview = true) }
+                                                .testTag("settings_voice_preset_${preset.id}"),
+                                        ) {
+                                            Text(
+                                                text = preset.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) Color.White else VexoraTextSecondary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Speed selector + test button
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Velocidad:", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                                        MaestroSpeed.entries.forEach { sp ->
+                                            val active = sp == speaker.speed
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (active) speaker.preset.accentColor.copy(alpha = 0.25f) else VexoraSurface,
+                                                border = BorderStroke(1.dp, if (active) speaker.preset.accentColor else VexoraBorder),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clickable { speaker.selectSpeed(sp, preview = true) }
+                                                    .testTag("settings_voice_speed_${sp.id}"),
+                                            ) {
+                                                Text(
+                                                    text = sp.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (active) Color.White else VexoraTextSecondary,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    TextButton(
+                                        modifier = Modifier.testTag("settings_test_voice_button"),
+                                        onClick = {
+                                            if (speaker.isSpeaking) {
+                                                speaker.stop()
+                                            } else {
+                                                speaker.speak("settings_test_${speaker.preset.id}", speaker.preset.sampleText)
+                                            }
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = if (speaker.isSpeaking) Icons.Default.StopCircle else Icons.Default.RecordVoiceOver,
+                                            contentDescription = null,
+                                            tint = if (speaker.isSpeaking) VexoraGold else speaker.preset.accentColor,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            if (speaker.isSpeaking) "Parar" else "Probar",
+                                            color = if (speaker.isSpeaking) VexoraGold else speaker.preset.accentColor,
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -459,9 +568,12 @@ fun ProfileScreen(
 @Composable
 private fun StatMiniCard(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     GlassCard(glowColor = color, modifier = modifier) {
-        Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(value, style = MaterialTheme.typography.titleMedium, color = color, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary, maxLines = 1)
         }
     }
 }

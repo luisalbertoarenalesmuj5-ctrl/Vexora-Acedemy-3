@@ -65,6 +65,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.core.VexoraHeartsManager
 import com.example.core.configureAppCheck
 import com.example.data.VexoraRepository
 import com.example.model.StudentProfile
@@ -167,6 +168,7 @@ private fun VexoraAuthenticatedApp(
     emailVerified: Boolean,
 ) {
     val context = LocalContext.current
+    remember(context, currentUserId) { VexoraHeartsManager.ensureLoaded(context, currentUserId) }
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 

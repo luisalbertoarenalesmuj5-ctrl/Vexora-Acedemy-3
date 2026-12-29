@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,10 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.core.MaestroVoicePreset
+import com.example.core.VexoraHeartsManager
+import com.example.core.rememberVexoraHearts
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
@@ -74,8 +79,12 @@ import com.example.model.InteractiveQuestion
 import com.example.model.LessonContent
 import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
+import com.example.ui.components.HeartsHudPill
+import com.example.ui.components.HeartsRow
 import com.example.ui.components.NeonGameButton
+import com.example.ui.components.OutOfHeartsCard
 import com.example.ui.components.VirtualTeacherAvatar
+import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.XpProgressBar
 import com.example.ui.components.subjectIcon
 import com.example.ui.theme.VexoraAmber
@@ -99,6 +108,7 @@ fun AcademiesHubScreen(
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
 ) {
+    val heartsState = rememberVexoraHearts()
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
@@ -108,13 +118,37 @@ fun AcademiesHubScreen(
             item {
                 val totalLessons = AcademyContent.lessons.size
                 val doneTotal = AcademyContent.lessons.count { it.id in profile.completedLessonIds }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Academias de Vexora", style = MaterialTheme.typography.headlineLarge, color = VexoraTextPrimary)
-                    Text(
-                        "Juega y supera $totalLessons lecciones ($doneTotal completadas). ¡El XP se gana jugando, nunca se regala!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = VexoraTextSecondary,
-                    )
+                val overallProgress = if (totalLessons == 0) 0f else doneTotal.toFloat() / totalLessons.toFloat()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Academias de Vexora",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = VexoraTextPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            HeartsHudPill(heartsState = heartsState)
+                        }
+                        Text(
+                            "Juega y supera $totalLessons lecciones en ${AcademyContent.subjects.size} academias. ¡5 corazones: si pierdes los 5, esperas 5h!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = VexoraTextSecondary,
+                        )
+                    }
+                    GlassCard(glowColor = VexoraCyan) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Progreso global", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
+                                Text("$doneTotal/$totalLessons lecciones • ${AcademyContent.questions.size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraGold)
+                            }
+                            XpProgressBar(overallProgress, Modifier.fillMaxWidth(), VexoraCyan, VexoraEmerald)
+                        }
+                    }
                 }
             }
             item {
@@ -210,6 +244,7 @@ fun SubjectDetailScreen(
     val certificateUnlocked = builtInLessons.isNotEmpty() && completedCount == builtInLessons.size
     var activeLesson by remember { mutableStateOf<LessonContent?>(null) }
 
+    val heartsState = rememberVexoraHearts()
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
@@ -226,6 +261,7 @@ fun SubjectDetailScreen(
                         Text(subject.name, style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary)
                         Text(subject.worldZoneName, style = MaterialTheme.typography.labelMedium, color = subject.accentColor)
                     }
+                    HeartsHudPill(heartsState = heartsState)
                 }
             }
 
@@ -363,22 +399,23 @@ private fun InteractiveLessonPlayDialog(
     onAskTeacher: (String) -> Unit,
     onPassedChallenge: (correct: Int, total: Int) -> Unit,
 ) {
+    val context = LocalContext.current
+    val heartsState = rememberVexoraHearts()
     val challenges: List<InteractiveQuestion> = remember(lesson.id) {
         LessonBank.questionsForLesson(lesson.id, lesson.subjectId)
     }
     var phase by remember(lesson.id) { mutableStateOf(LessonPhase.STUDY) }
     var currentIndex by remember(lesson.id) { mutableIntStateOf(0) }
     var correctCount by remember(lesson.id) { mutableIntStateOf(0) }
-    var lives by remember(lesson.id) { mutableIntStateOf(2) }
     var selectedOption by remember(lesson.id, currentIndex) { mutableIntStateOf(-1) }
     var answered by remember(lesson.id, currentIndex) { mutableStateOf(false) }
     var showHint by remember(lesson.id, currentIndex) { mutableStateOf(false) }
     var rewardSubmitted by remember(lesson.id) { mutableStateOf(false) }
 
     fun restartChallenge() {
+        if (VexoraHeartsManager.refresh(context).isLockedOut) return
         currentIndex = 0
         correctCount = 0
-        lives = 2
         selectedOption = -1
         answered = false
         showHint = false
@@ -388,6 +425,7 @@ private fun InteractiveLessonPlayDialog(
 
     val currentQ = challenges.getOrNull(currentIndex)
     val passed = correctCount >= LessonBank.MIN_PASS_CORRECT
+    val showOutOfHearts = heartsState.isLockedOut && !(phase == LessonPhase.RESULT && passed)
 
     // Virtual Maestro is ALWAYS active inside every lesson (permanently ON, cannot be disabled)
     val speaker = rememberVexoraSpeaker()
@@ -461,7 +499,7 @@ private fun InteractiveLessonPlayDialog(
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Always-on speaking Virtual Maestro bar inside every lesson
+                // Always-on speaking Virtual Maestro bar inside every lesson (Ultra Pro Voice Studio)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = VexoraVoid,
@@ -469,32 +507,37 @@ private fun InteractiveLessonPlayDialog(
                         1.2.dp,
                         when {
                             voiceInput.isListening -> VexoraGold
-                            speaker.isSpeaking -> VexoraEmerald
-                            else -> VexoraCyan.copy(alpha = 0.7f)
+                            speaker.isSpeaking -> speaker.preset.accentColor
+                            else -> speaker.preset.accentColor.copy(alpha = 0.7f)
                         },
                     ),
                     modifier = Modifier.fillMaxWidth().testTag("lesson_virtual_maestro_bar"),
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            VirtualTeacherAvatar(size = 38.dp, isActive = speaker.isSpeaking || voiceInput.isListening)
+                            VirtualTeacherAvatar(
+                                size = 40.dp,
+                                isActive = speaker.isSpeaking || voiceInput.isListening,
+                                accentColor = speaker.preset.accentColor,
+                            )
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("Prof. Vexor", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(speaker.personaName, style = MaterialTheme.typography.labelLarge, color = VexoraGold)
                                     Icon(Icons.Default.Lock, contentDescription = "Siempre activo", tint = VexoraEmerald, modifier = Modifier.size(12.dp))
+                                    VoiceWaveVisualizer(isActive = speaker.isSpeaking || voiceInput.isListening, color = speaker.preset.accentColor)
                                 }
                                 Text(
                                     text = when {
                                         voiceInput.isListening -> "Escuchando tu voz..."
-                                        speaker.isSpeaking -> "Hablando en la lección..."
-                                        else -> "Siempre activo en lecciones"
+                                        speaker.isSpeaking -> "Hablando (${speaker.preset.label})..."
+                                        else -> "Siempre activo • Voz ${speaker.preset.label}"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (voiceInput.isListening) VexoraGold else if (speaker.isSpeaking) VexoraEmerald else VexoraCyan,
+                                    color = if (voiceInput.isListening) VexoraGold else if (speaker.isSpeaking) VexoraEmerald else speaker.preset.accentColor,
                                 )
                             }
                             IconButton(
@@ -527,6 +570,28 @@ private fun InteractiveLessonPlayDialog(
                                 )
                             }
                         }
+                        // Compact voice switcher inside every lesson (Hombre / Mujer / Joven / Sabio / IA)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(MaestroVoicePreset.entries) { preset ->
+                                val selected = preset == speaker.preset
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (selected) preset.accentColor.copy(alpha = 0.25f) else VexoraSurface,
+                                    border = BorderStroke(1.dp, if (selected) preset.accentColor else VexoraBorder),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable { speaker.selectPreset(preset, preview = true) }
+                                        .testTag("lesson_voice_preset_${preset.id}"),
+                                ) {
+                                    Text(
+                                        text = preset.shortLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) Color.White else VexoraTextSecondary,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
                         if (!voiceInput.statusMessage.isNullOrBlank()) {
                             Text(
                                 text = voiceInput.statusMessage!!,
@@ -537,7 +602,15 @@ private fun InteractiveLessonPlayDialog(
                     }
                 }
 
-                when (phase) {
+                if (showOutOfHearts) {
+                    OutOfHeartsCard(
+                        heartsState = heartsState,
+                        onOpenTeacher = {
+                            speaker.stop()
+                            onAskTeacher("Me quedé sin corazones mientras estudiaba '${lesson.title}' (${lesson.topic}). ¡Explícame los puntos clave para volver más fuerte!")
+                        },
+                    )
+                } else when (phase) {
                     LessonPhase.STUDY -> {
                         Text(lesson.content, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary)
                         Surface(
@@ -557,7 +630,7 @@ private fun InteractiveLessonPlayDialog(
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Text(
-                                text = "Para ganar XP y monedas debes responder bien al menos ${LessonBank.MIN_PASS_CORRECT} de ${challenges.size} preguntas.",
+                                text = "Para ganar XP responde bien al menos ${LessonBank.MIN_PASS_CORRECT}/${challenges.size}. Cada error quita 1 corazón (tienes ${heartsState.hearts}/${VexoraHeartsManager.MAX_HEARTS}).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraCyan,
                                 modifier = Modifier.padding(10.dp),
@@ -573,16 +646,7 @@ private fun InteractiveLessonPlayDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text("Aciertos: $correctCount/${challenges.size}", style = MaterialTheme.typography.labelMedium, color = VexoraEmerald)
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    repeat(2) { idx ->
-                                        Icon(
-                                            imageVector = if (idx < lives) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = "Vidas",
-                                            tint = if (idx < lives) VexoraRose else VexoraTextSecondary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
+                                HeartsRow(hearts = heartsState.hearts, maxHearts = VexoraHeartsManager.MAX_HEARTS, iconSize = 18.dp)
                             }
                             XpProgressBar(
                                 progress = (currentIndex + if (answered) 1 else 0).toFloat() / challenges.size.toFloat(),
@@ -688,7 +752,17 @@ private fun InteractiveLessonPlayDialog(
             }
         },
         confirmButton = {
-            when (phase) {
+            if (showOutOfHearts) {
+                NeonGameButton(
+                    text = "Recargando (${heartsState.formattedCountdown()})",
+                    enabled = false,
+                    startColor = VexoraRose,
+                    endColor = VexoraBorder,
+                    textColor = Color.White,
+                    testTag = "lesson_locked_hearts_button",
+                    onClick = {},
+                )
+            } else when (phase) {
                 LessonPhase.STUDY -> {
                     NeonGameButton(
                         text = if (alreadyDone) "Jugar Repaso" else "Jugar Desafío",
@@ -711,12 +785,16 @@ private fun InteractiveLessonPlayDialog(
                             testTag = "check_lesson_answer_button",
                             onClick = {
                                 val right = selectedOption == currentQ.correctIndex
-                                if (right) correctCount++ else lives = (lives - 1).coerceAtLeast(0)
+                                if (right) {
+                                    correctCount++
+                                } else {
+                                    VexoraHeartsManager.loseHeart(context)
+                                }
                                 answered = true
                             },
                         )
                     } else {
-                        val isLast = currentIndex >= challenges.lastIndex || lives <= 0
+                        val isLast = currentIndex >= challenges.lastIndex || heartsState.hearts <= 0
                         NeonGameButton(
                             text = if (isLast) "Ver Resultado" else "Siguiente",
                             startColor = if (isLast) VexoraGold else VexoraPurple,

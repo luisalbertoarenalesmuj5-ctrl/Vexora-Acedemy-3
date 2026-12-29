@@ -4,7 +4,7 @@ import com.example.model.InteractiveQuestion
 import com.example.model.QuestionType
 
 /**
- * Banco profesional ampliado de 70 exámenes y preguntas interactivas para Vexora Academy
+ * Banco profesional ampliado de 80 exámenes y preguntas interactivas para Vexora Academy
  * (10 preguntas por academia across Básico, Intermedio y Avanzado).
  */
 object ExamBank {
@@ -528,6 +528,80 @@ object ExamBank {
             QuestionType.WRITTEN, correctText = "8",
             explanation = "Un byte equivale a 8 bits y puede representar 256 valores distintos (desde 0 hasta 255).",
             hint = "Es una potencia de 2 menor que 16.", difficulty = "Intermedio"
+        ),
+
+        // ============================================================
+        // H. FINANZAS Y EMPRENDIMIENTO (10 preguntas)
+        // ============================================================
+        InteractiveQuestion(
+            "q_fin_1", "finanzas",
+            "En la regla de presupuesto 50/30/20, ¿qué porcentaje se destina al ahorro o metas futuras?",
+            QuestionType.MULTIPLE_CHOICE, listOf("10%", "20%", "30%", "50%"), 1,
+            explanation = "50% va a necesidades esenciales, 30% a deseos personales y 20% a ahorro o metas.",
+            hint = "Es el último número de la regla.", difficulty = "Básico"
+        ),
+        InteractiveQuestion(
+            "q_fin_2", "finanzas",
+            "El fondo de emergencia sirve para cubrir imprevistos sin tener que endeudarte.",
+            QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0,
+            explanation = "Se recomienda acumular de 3 a 6 meses de gastos básicos como respaldo financiero.",
+            hint = "Es tu colchón de seguridad financiera.", difficulty = "Básico"
+        ),
+        InteractiveQuestion(
+            "q_fin_3", "finanzas",
+            "Si tus ingresos son 800 y tus gastos son 550, escribe cuánto te queda disponible:",
+            QuestionType.WRITTEN, correctText = "250",
+            explanation = "Saldo disponible = Ingresos − Gastos = 800 − 550 = 250.",
+            hint = "Resta 550 a 800.", difficulty = "Básico"
+        ),
+        InteractiveQuestion(
+            "q_fin_4", "finanzas",
+            "¿Qué característica define al interés compuesto?",
+            QuestionType.MULTIPLE_CHOICE, listOf("No genera ganancia", "Genera intereses sobre el capital más intereses acumulados", "Solo dura un día", "Es igual al simple"), 1,
+            explanation = "Reinvertir los intereses acelera el crecimiento de tu ahorro a largo plazo.",
+            hint = "Interés sobre interés.", difficulty = "Intermedio"
+        ),
+        InteractiveQuestion(
+            "q_fin_5", "finanzas",
+            "¿Qué es lo más recomendable para evitar pagar intereses en una tarjeta de crédito?",
+            QuestionType.MULTIPLE_CHOICE, listOf("Pagar solo el mínimo", "Pagar el saldo total cada mes a tiempo", "Ignorar el estado de cuenta", "Sacar más tarjetas"), 1,
+            explanation = "Pagar el total antes de la fecha límite evita cargos por intereses y construye buen historial.",
+            hint = "Cancela todo lo consumido en el mes.", difficulty = "Intermedio"
+        ),
+        InteractiveQuestion(
+            "q_fin_6", "finanzas",
+            "Un MVP (Producto Mínimo Viable) permite probar una idea de negocio rápido y con menor costo.",
+            QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0,
+            explanation = "El MVP valida si los clientes realmente valoran tu solución antes de invertir grandes recursos.",
+            hint = "Ideal para empezar a emprender.", difficulty = "Intermedio"
+        ),
+        InteractiveQuestion(
+            "q_fin_7", "finanzas",
+            "¿Qué significa 'diversificar' al invertir?",
+            QuestionType.MULTIPLE_CHOICE, listOf("Invertir todo en una sola opción", "Distribuir el dinero entre distintas opciones para reducir el riesgo", "Gastar todo", "No investigar"), 1,
+            explanation = "Diversificar evita depender de un solo activo y ayuda a equilibrar el riesgo.",
+            hint = "No pongas todos los huevos en una sola canasta.", difficulty = "Avanzado"
+        ),
+        InteractiveQuestion(
+            "q_fin_8", "finanzas",
+            "¿Cómo se llama el fenómeno por el que los precios suben y el dinero pierde poder de compra con el tiempo?",
+            QuestionType.MULTIPLE_CHOICE, listOf("Ahorro", "Inflación", "Marketing", "Dividendo"), 1,
+            explanation = "La inflación reduce cuánto puedes comprar con la misma cantidad de dinero si no genera rendimiento.",
+            hint = "Empieza con 'I' y suena a 'inflar' precios.", difficulty = "Intermedio"
+        ),
+        InteractiveQuestion(
+            "q_fin_9", "finanzas",
+            "¿Cuál es un buen hábito para evitar compras impulsivas?",
+            QuestionType.MULTIPLE_CHOICE, listOf("Esperar 24 horas antes de comprar", "Comprar inmediatamente", "No revisar el presupuesto", "Endeudarse siempre"), 0,
+            explanation = "Tomarse un día para pensar ayuda a distinguir un deseo momentáneo de una necesidad real.",
+            hint = "Date tiempo para evaluar si lo necesitas.", difficulty = "Básico"
+        ),
+        InteractiveQuestion(
+            "q_fin_10", "finanzas",
+            "Debes desconfiar de cualquier oferta que prometa ganancias enormes y garantizadas sin ningún riesgo.",
+            QuestionType.TRUE_FALSE, listOf("Verdadero", "Falso"), 0,
+            explanation = "Toda inversión legítima implica algún nivel de riesgo; las ganancias 'mágicas' suelen ser estafas.",
+            hint = "Si suena demasiado bueno para ser cierto...", difficulty = "Avanzado"
         ),
     )
 }

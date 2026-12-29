@@ -242,7 +242,7 @@ object LessonBank {
     )
 
     fun questionsForLesson(lessonId: String, subjectId: String): List<InteractiveQuestion> {
-        val exact = byLesson[lessonId]
+        val exact = byLesson[lessonId] ?: LessonBankExtra.extraByLesson[lessonId]
         if (!exact.isNullOrEmpty()) return exact
         // Fallback for custom admin lessons: real questions from that subject's ExamBank!
         val pool = ExamBank.allQuestions.filter { it.subjectId == subjectId }.ifEmpty { ExamBank.allQuestions }

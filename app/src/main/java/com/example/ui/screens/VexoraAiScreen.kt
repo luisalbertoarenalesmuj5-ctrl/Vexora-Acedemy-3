@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.MaestroVoicePreset
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
@@ -66,6 +67,7 @@ import com.example.data.TeacherMode
 import com.example.ui.components.GlassCard
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.VirtualTeacherAvatar
+import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.formatAiMarkdown
 import com.example.ui.theme.VexoraAmber
 import com.example.ui.theme.VexoraBorder
@@ -193,6 +195,11 @@ fun VexoraAiScreen(
                 "Diferencia entre 'since' y 'for' con ejemplos",
                 "Corrige: 'She go to school yesterday'",
             )
+            "finanzas" -> listOf(
+                "Explícame la regla 50/30/20 con un ejemplo real",
+                "¿Cómo funciona el interés compuesto en 5 años?",
+                "Dame una idea de emprendimiento escolar con MVP",
+            )
             else -> listOf(
                 "¿Cómo funciona el phishing y cómo evitarlo?",
                 "Diferencia entre RAM, CPU y SSD",
@@ -209,43 +216,58 @@ fun VexoraAiScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(modifier = Modifier.widthIn(max = 860.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Virtual Teacher Header Card
-            GlassCard(glowColor = VexoraCyan, cornerRadius = 22.dp) {
+            // Virtual Teacher Header Card (Ultra Pro Voice Studio)
+            GlassCard(glowColor = speaker.preset.accentColor, cornerRadius = 22.dp) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        VirtualTeacherAvatar(size = 56.dp, isActive = isStreaming || speakingMsgId != null)
+                        VirtualTeacherAvatar(
+                            size = 58.dp,
+                            isActive = isStreaming || speakingMsgId != null || voiceInput.isListening,
+                            accentColor = speaker.preset.accentColor,
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Prof. Vexor",
+                                    text = speaker.personaName,
                                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                                     color = VexoraGold,
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = (if (isStreaming || speakingMsgId != null) VexoraEmerald else VexoraCyan).copy(alpha = 0.2f),
+                                    color = (if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor).copy(alpha = 0.2f),
                                 ) {
                                     Text(
                                         text = when {
+                                            voiceInput.isListening -> "Escuchando"
                                             speakingMsgId != null -> "Hablando"
                                             isStreaming -> "Escribiendo"
-                                            else -> "En línea"
+                                            else -> speaker.preset.label
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isStreaming || speakingMsgId != null) VexoraEmerald else VexoraCyan,
+                                        color = if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }
                             }
-                            Text(
-                                text = "Maestro Virtual • ${selectedSubject.shortName} • $selectedLevel" + if (!ttsReady) " • Sin voz ES" else "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = VexoraTextSecondary,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "Voz ${speaker.preset.shortLabel} • ${selectedSubject.shortName} • $selectedLevel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VexoraTextSecondary,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                VoiceWaveVisualizer(
+                                    isActive = speakingMsgId != null || voiceInput.isListening,
+                                    color = speaker.preset.accentColor,
+                                )
+                            }
                         }
                         IconButton(
                             onClick = {
@@ -272,6 +294,29 @@ fun VexoraAiScreen(
                             modifier = Modifier.testTag("teacher_reset_button"),
                         ) {
                             Icon(Icons.Default.Refresh, "Nueva clase", tint = VexoraCyan)
+                        }
+                    }
+
+                    // 1-tap Voice selector row (Hombre / Mujer / Joven / Sabio / Futurista)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(MaestroVoicePreset.entries) { preset ->
+                            val selected = preset == speaker.preset
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) preset.accentColor.copy(alpha = 0.25f) else VexoraVoid,
+                                border = BorderStroke(1.dp, if (selected) preset.accentColor else VexoraBorder),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { speaker.selectPreset(preset, preview = true) }
+                                    .testTag("ai_voice_preset_${preset.id}"),
+                            ) {
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+                                    color = if (selected) Color.White else VexoraTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
                         }
                     }
 
