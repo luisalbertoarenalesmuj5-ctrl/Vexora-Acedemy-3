@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
@@ -113,6 +114,7 @@ fun ProfileScreen(
     onOpenFlashcards: () -> Unit = {},
     onOpenFocus: () -> Unit = {},
     onOpenNotes: () -> Unit = {},
+    onReplayIntro: () -> Unit = {},
     onSignOut: () -> Unit,
 ) {
     val (level, into, needed) = LevelCalculator.currentLevelProgress(profile.xp.toInt())
@@ -686,6 +688,16 @@ fun ProfileScreen(
                                 onClick = onOpenAdmin,
                             )
                         }
+                        NeonGameButton(
+                            text = "Ver Presentación de Bienvenida",
+                            icon = Icons.Default.AutoAwesome,
+                            startColor = VexoraCyan,
+                            endColor = VexoraPurple,
+                            textColor = VexoraVoid,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "replay_intro_button",
+                            onClick = onReplayIntro,
+                        )
                         NeonGameButton(
                             text = "Cerrar Sesión",
                             icon = Icons.AutoMirrored.Filled.Logout,

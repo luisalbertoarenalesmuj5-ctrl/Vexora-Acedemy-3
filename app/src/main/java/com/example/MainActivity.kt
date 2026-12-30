@@ -76,6 +76,7 @@ import com.example.model.StudentProfile
 import com.example.model.UiState
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.VexoraBackdrop
+import com.example.ui.components.VexoraIntroPresentation
 import com.example.ui.screens.AcademiesHubScreen
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.AuthScreen
@@ -86,8 +87,13 @@ import com.example.ui.screens.ExamScreen
 import com.example.ui.screens.FlashcardsScreen
 import com.example.ui.screens.FocusTimerScreen
 import com.example.ui.screens.FormulasScreen
+import com.example.ui.screens.GpaCalculatorScreen
 import com.example.ui.screens.HabitsScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.IntervalStudyScreen
+import com.example.ui.screens.KnowledgeAtlasScreen
+import com.example.ui.screens.MassiveLessonsScreen
+import com.example.ui.screens.MathSprintScreen
 import com.example.ui.screens.MemoryGameScreen
 import com.example.ui.screens.MissionsScreen
 import com.example.ui.screens.NotesScreen
@@ -98,8 +104,10 @@ import com.example.ui.screens.SavingsSimulatorScreen
 import com.example.ui.screens.ScientificCalculatorScreen
 import com.example.ui.screens.ShopScreen
 import com.example.ui.screens.SpeedQuizScreen
+import com.example.ui.screens.SpeedReaderScreen
 import com.example.ui.screens.StudyPlannerScreen
 import com.example.ui.screens.SubjectDetailScreen
+import com.example.ui.screens.TypingTestScreen
 import com.example.ui.screens.UnitConverterScreen
 import com.example.ui.screens.VexoraAiScreen
 import com.example.ui.screens.WordGuessGameScreen
@@ -152,6 +160,13 @@ private object Routes {
     const val HABITS = "habits"
     const val PERIODIC_TABLE = "periodic_table"
     const val BREATHING = "breathing"
+    const val MATH_SPRINT = "math_sprint"
+    const val KNOWLEDGE_ATLAS = "knowledge_atlas"
+    const val SPEED_READER = "speed_reader"
+    const val TYPING_TEST = "typing_test"
+    const val GPA_CALC = "gpa_calc"
+    const val INTERVAL_STUDY = "interval_study"
+    const val MASSIVE_LESSONS = "massive_lessons/{subjectId}"
 }
 
 class MainActivity : ComponentActivity() {
@@ -248,6 +263,7 @@ private fun VexoraAuthenticatedApp(
         }
     }
 
+    var showIntroPresentation by remember(currentUserId) { mutableStateOf(true) }
     var pendingAiPrompt by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -259,8 +275,11 @@ private fun VexoraAuthenticatedApp(
             currentRoute == Routes.CALCULATOR || currentRoute == Routes.SPEED_QUIZ || currentRoute == Routes.FORMULAS ||
             currentRoute == Routes.PLANNER || currentRoute == Routes.CONVERTER || currentRoute == Routes.MEMORY_GAME ||
             currentRoute == Routes.VOCAB_TRAINER || currentRoute == Routes.WORD_GAME || currentRoute == Routes.SAVINGS_CALC ||
-            currentRoute == Routes.HABITS || currentRoute == Routes.PERIODIC_TABLE || currentRoute == Routes.BREATHING -> Routes.HOME
-        currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute == Routes.CODELAB || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS -> Routes.ACADEMIES
+            currentRoute == Routes.HABITS || currentRoute == Routes.PERIODIC_TABLE || currentRoute == Routes.BREATHING ||
+            currentRoute == Routes.MATH_SPRINT || currentRoute == Routes.KNOWLEDGE_ATLAS ||
+            currentRoute == Routes.SPEED_READER || currentRoute == Routes.TYPING_TEST ||
+            currentRoute == Routes.GPA_CALC || currentRoute == Routes.INTERVAL_STUDY -> Routes.HOME
+        currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute == Routes.CODELAB || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS || currentRoute == Routes.MASSIVE_LESSONS -> Routes.ACADEMIES
         currentRoute == Routes.WORLD -> Routes.WORLD
         currentRoute == Routes.AI -> Routes.AI
         currentRoute == Routes.PROFILE || currentRoute == Routes.ADMIN -> Routes.PROFILE
@@ -449,6 +468,13 @@ private fun VexoraAuthenticatedApp(
                                         onOpenHabits = { safeNavigate(Routes.HABITS) },
                                         onOpenPeriodicTable = { safeNavigate(Routes.PERIODIC_TABLE) },
                                         onOpenBreathing = { safeNavigate(Routes.BREATHING) },
+                                        onOpenMathSprint = { safeNavigate(Routes.MATH_SPRINT) },
+                                        onOpenKnowledgeAtlas = { safeNavigate(Routes.KNOWLEDGE_ATLAS) },
+                                        onOpenSpeedReader = { safeNavigate(Routes.SPEED_READER) },
+                                        onOpenTypingTest = { safeNavigate(Routes.TYPING_TEST) },
+                                        onOpenGpaCalc = { safeNavigate(Routes.GPA_CALC) },
+                                        onOpenIntervals = { safeNavigate(Routes.INTERVAL_STUDY) },
+                                        onOpenMassiveLessons = { id -> safeNavigate("massive_lessons/$id") },
                                         onOpenProfile = { navigateToTab(Routes.PROFILE) },
                                         onOpenAdmin = { safeNavigate(Routes.ADMIN) },
                                         onClaimDailyReward = { vexoraViewModel.claimDailyReward() },
@@ -460,6 +486,7 @@ private fun VexoraAuthenticatedApp(
                                         onOpenSubject = { id -> safeNavigate("subject/$id") },
                                         onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
                                         onOpenExam = { id -> safeNavigate("exam/$id") },
+                                        onOpenMassiveLessons = { id -> safeNavigate("massive_lessons/$id") },
                                     )
                                 }
                                 composable(
@@ -476,8 +503,27 @@ private fun VexoraAuthenticatedApp(
                                         onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
                                         onOpenExam = { id -> safeNavigate("exam/$id") },
                                         onOpenFlashcards = { id -> safeNavigate("flashcards/$id") },
+                                        onOpenMassiveLessons = { id -> safeNavigate("massive_lessons/$id") },
                                         onAskTeacher = { subjectId, prompt ->
                                             aiViewModel.setSubject(subjectId)
+                                            pendingAiPrompt = prompt
+                                            navigateToTab(Routes.AI)
+                                        },
+                                    )
+                                }
+                                composable(
+                                    route = Routes.MASSIVE_LESSONS,
+                                    arguments = listOf(navArgument("subjectId") { type = NavType.StringType }),
+                                ) { entry ->
+                                    val sid = entry.arguments?.getString("subjectId") ?: "all"
+                                    MassiveLessonsScreen(
+                                        initialSubjectId = sid,
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                        onAskTeacher = { subjectId, prompt ->
+                                            if (subjectId != "all") aiViewModel.setSubject(subjectId)
                                             pendingAiPrompt = prompt
                                             navigateToTab(Routes.AI)
                                         },
@@ -586,6 +632,7 @@ private fun VexoraAuthenticatedApp(
                                         onOpenFlashcards = { safeNavigate("flashcards/all") },
                                         onOpenFocus = { safeNavigate(Routes.FOCUS) },
                                         onOpenNotes = { safeNavigate(Routes.NOTES) },
+                                        onReplayIntro = { showIntroPresentation = true },
                                         onSignOut = { performSignOut(credentialManager, scope) },
                                     )
                                 }
@@ -706,24 +753,42 @@ private fun VexoraAuthenticatedApp(
                                         },
                                     )
                                 }
-                                composable(Routes.HABITS) {
-                                    HabitsScreen(
+                                composable(Routes.MATH_SPRINT) {
+                                    MathSprintScreen(
                                         onBack = { safePopBack() },
                                         onEarnReward = { xp, coins, msg ->
                                             vexoraViewModel.earnPracticeReward(xp, coins, msg)
                                         },
                                     )
                                 }
-                                composable(Routes.PERIODIC_TABLE) {
-                                    PeriodicTableScreen(
+                                composable(Routes.KNOWLEDGE_ATLAS) {
+                                    KnowledgeAtlasScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.SPEED_READER) {
+                                    SpeedReaderScreen(
                                         onBack = { safePopBack() },
                                         onEarnReward = { xp, coins, msg ->
                                             vexoraViewModel.earnPracticeReward(xp, coins, msg)
                                         },
                                     )
                                 }
-                                composable(Routes.BREATHING) {
-                                    BreathingScreen(
+                                composable(Routes.TYPING_TEST) {
+                                    TypingTestScreen(
+                                        onBack = { safePopBack() },
+                                        onEarnReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
+                                        },
+                                    )
+                                }
+                                composable(Routes.GPA_CALC) {
+                                    GpaCalculatorScreen(
+                                        onBack = { safePopBack() },
+                                    )
+                                }
+                                composable(Routes.INTERVAL_STUDY) {
+                                    IntervalStudyScreen(
                                         onBack = { safePopBack() },
                                         onEarnReward = { xp, coins, msg ->
                                             vexoraViewModel.earnPracticeReward(xp, coins, msg)
@@ -762,6 +827,14 @@ private fun VexoraAuthenticatedApp(
             confirmButton = {
                 NeonGameButton(text = "¡Continuar!", onClick = { vexoraViewModel.dismissLevelUp() })
             },
+        )
+    }
+
+    if (showIntroPresentation) {
+        VexoraIntroPresentation(
+            userEmail = userEmail,
+            displayName = profile?.displayName ?: displayName,
+            onFinished = { showIntroPresentation = false },
         )
     }
 }

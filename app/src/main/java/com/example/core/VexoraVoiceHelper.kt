@@ -1,6 +1,7 @@
 package com.example.core
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -468,21 +469,96 @@ fun rememberVexoraVoiceInput(
 ): VexoraVoiceInputState {
     val context = LocalContext.current
     val currentOnResult by rememberUpdatedState(onResult)
-    val available = remember(context) {
+    val recognizerServiceAvailable = remember(context) {
         try {
             SpeechRecognizer.isRecognitionAvailable(context)
         } catch (_: Exception) {
             false
         }
     }
+    val intentAvailable = remember(context) {
+        try {
+            val probe = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            probe.resolveActivity(context.packageManager) != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val available = recognizerServiceAvailable || intentAvailable
     var hasPermission by remember(context) { mutableStateOf(hasRecordAudioPermission(context)) }
     var isListening by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
+    fun buildSpeechIntent(): Intent {
+        val deviceLang = Locale.getDefault().language
+        val langTag = if (deviceLang.equals("es", ignoreCase = true)) {
+            Locale.getDefault().toLanguageTag()
+        } else {
+            "es-ES"
+        }
+        return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla con el Maestro Virtual")
+        }
+    }
+
+    val systemVoiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val text = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (text.isNotBlank()) {
+                statusMessage = null
+                currentOnResult(text)
+            } else {
+                statusMessage = "No se entendió lo que dijiste. Intenta de nuevo."
+            }
+        } else {
+            statusMessage = null
+        }
+    }
+
+    fun launchSystemVoiceDialog(): Boolean {
+        return try {
+            statusMessage = "Abriendo micrófono del sistema..."
+            systemVoiceLauncher.launch(buildSpeechIntent())
+            true
+        } catch (_: Exception) {
+            isListening = false
+            statusMessage = "Este dispositivo no tiene servicio de dictado por voz activo."
+            false
+        }
+    }
+
+    fun resetRecognizer() {
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        recognizer = null
+    }
+
     fun startRecognitionInternal() {
         if (!available) {
-            statusMessage = "El reconocimiento de voz no está disponible en este dispositivo."
+            statusMessage = "El dictado por voz no está disponible en este dispositivo. Puedes escribir tu pregunta."
+            return
+        }
+        // If inline SpeechRecognizer service is missing, go straight to the system dialog
+        if (!recognizerServiceAvailable) {
+            launchSystemVoiceDialog()
             return
         }
         try {
@@ -505,13 +581,29 @@ fun rememberVexoraVoiceInput(
 
                     override fun onError(error: Int) {
                         isListening = false
+                        val fatalNeedsFallback = error == SpeechRecognizer.ERROR_CLIENT ||
+                            error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                            error == SpeechRecognizer.ERROR_SERVER ||
+                            error == SpeechRecognizer.ERROR_AUDIO ||
+                            error == 12 || // ERROR_LANGUAGE_NOT_SUPPORTED (API 31+)
+                            error == 13    // ERROR_LANGUAGE_UNAVAILABLE (API 31+)
+                        if (fatalNeedsFallback) {
+                            resetRecognizer()
+                            if (intentAvailable && launchSystemVoiceDialog()) {
+                                return
+                            }
+                        }
                         statusMessage = when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH,
-                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No se escuchó voz. Toca el micrófono e intenta de nuevo."
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No se escuchó voz. Habla más cerca del micrófono."
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permiso de micrófono necesario para hablar."
                             SpeechRecognizer.ERROR_NETWORK,
-                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Sin conexión para reconocer voz."
-                            else -> "No se pudo capturar la voz. Intenta nuevamente."
+                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Sin conexión para reconocer voz. Verifica tu Internet."
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Micrófono ocupado. Espera un segundo e intenta de nuevo."
+                            SpeechRecognizer.ERROR_AUDIO -> "Error de audio del micrófono. Revisa que no esté en uso."
+                            SpeechRecognizer.ERROR_SERVER -> "El servicio de voz tardó en responder. Intenta de nuevo."
+                            12, 13 -> "Idioma español de voz no descargado. Escribe o activa el paquete de voz en Android."
+                            else -> "No se pudo capturar la voz (código $error). Intenta de nuevo o escribe."
                         }
                     }
 
@@ -535,17 +627,13 @@ fun rememberVexoraVoiceInput(
                 })
                 recognizer = created
             }
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-GT")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla con el Maestro Virtual")
-            }
-            sr.startListening(intent)
+            sr.startListening(buildSpeechIntent())
         } catch (_: Exception) {
             isListening = false
-            statusMessage = "No se pudo iniciar el micrófono."
+            resetRecognizer()
+            if (!launchSystemVoiceDialog()) {
+                statusMessage = "No se pudo iniciar el micrófono. Puedes escribir tu mensaje."
+            }
         }
     }
 
@@ -569,12 +657,7 @@ fun rememberVexoraVoiceInput(
 
     DisposableEffect(Unit) {
         onDispose {
-            try {
-                recognizer?.stopListening()
-                recognizer?.destroy()
-            } catch (_: Exception) {
-            }
-            recognizer = null
+            resetRecognizer()
         }
     }
 

@@ -81,6 +81,13 @@ data class StudyHabit(
     }
 }
 
+data class GradeEntry(
+    val id: String,
+    val subject: String,
+    val score: Double, // 0..100
+    val weight: Double, // relative credits/percentage
+)
+
 data class StudyToolsState(
     val masteredCardIds: Set<String> = emptySet(),
     val dailyGoalMinutes: Int = 25,
@@ -92,12 +99,21 @@ data class StudyToolsState(
     val bestWordStreak: Int = 0,
     val learnedVocabIds: Set<String> = emptySet(),
     val breathingSessions: Int = 0,
+    val intervalSessions: Int = 0,
     val bestPeriodicScore: Int = 0,
+    val bestMathSprintScore: Int = 0,
+    val bestReadingWpm: Int = 0,
+    val bestTypingWpm: Int = 0,
+    val favoriteAtlasIds: Set<String> = emptySet(),
     val habits: List<StudyHabit> = emptyList(),
     val habitXpClaimedKeys: Set<String> = emptySet(),
+    val grades: List<GradeEntry> = emptyList(),
+    val massiveCompletedBySubject: Map<String, Set<Int>> = emptyMap(),
+    val lessonBestScores: Map<String, Int> = emptyMap(),
     val tasks: List<StudyTask> = emptyList(),
     val notes: List<StudyNote> = emptyList(),
 ) {
+    val totalMassiveCompleted: Int get() = massiveCompletedBySubject.values.sumOf { it.size }
     val todayKey: String get() = VexoraStudyToolsManager.todayKey()
     val todayFocusMinutes: Int get() = focusMinutesByDay[todayKey] ?: 0
     val goalProgress: Float
@@ -163,11 +179,51 @@ object VexoraStudyToolsManager {
         val bestWord = prefs.getInt("${p}word_best_streak", 0).coerceAtLeast(0)
         val learnedVocab = prefs.getStringSet("${p}learned_vocab", emptySet())?.toSet().orEmpty()
         val breathingSessions = prefs.getInt("${p}breathing_sessions", 0).coerceAtLeast(0)
+        val intervalSessions = prefs.getInt("${p}interval_sessions", 0).coerceAtLeast(0)
         val bestPeriodic = prefs.getInt("${p}periodic_best_score", 0).coerceAtLeast(0)
+        val bestMathSprint = prefs.getInt("${p}math_sprint_best", 0).coerceAtLeast(0)
+        val bestReadingWpm = prefs.getInt("${p}reading_best_wpm", 0).coerceAtLeast(0)
+        val bestTypingWpm = prefs.getInt("${p}typing_best_wpm", 0).coerceAtLeast(0)
+        val favoriteAtlas = prefs.getStringSet("${p}favorite_atlas", emptySet())?.toSet().orEmpty()
         val habitXpClaimed = prefs.getStringSet("${p}habit_xp_claimed", emptySet())?.toSet().orEmpty()
-        val breathingSessions = prefs.getInt("${p}breathing_sessions", 0).coerceAtLeast(0)
-        val bestPeriodic = prefs.getInt("${p}periodic_best_score", 0).coerceAtLeast(0)
-        val habitXpClaimed = prefs.getStringSet("${p}habit_xp_claimed", emptySet())?.toSet().orEmpty()
+        val gradesJson = prefs.getString("${p}grades_json", "[]") ?: "[]"
+        val parsedGrades = mutableListOf<GradeEntry>()
+        try {
+            val arr = JSONArray(gradesJson)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val subj = o.optString("subject")
+                if (subj.isBlank()) continue
+                parsedGrades.add(
+                    GradeEntry(
+                        id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                        subject = subj,
+                        score = o.optDouble("score", 0.0).coerceIn(0.0, 100.0),
+                        weight = o.optDouble("weight", 1.0).coerceIn(0.1, 100.0),
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+
+        val massiveMap = mutableMapOf<String, Set<Int>>()
+        com.example.data.MassiveCurriculumEngine.allTrackIds().forEach { sid ->
+            val rawSet = prefs.getStringSet("${p}massive_done_$sid", emptySet()).orEmpty()
+            val nums = rawSet.mapNotNull { it.toIntOrNull() }.toSet()
+            if (nums.isNotEmpty()) massiveMap[sid] = nums
+        }
+
+        val bestScoresMap = mutableMapOf<String, Int>()
+        try {
+            val sObj = JSONObject(prefs.getString("${p}lesson_best_scores_json", "{}") ?: "{}")
+            val sKeys = sObj.keys()
+            while (sKeys.hasNext()) {
+                val k = sKeys.next()
+                val v = sObj.optInt(k, 0).coerceIn(0, 3)
+                if (v > 0) bestScoresMap[k] = v
+            }
+        } catch (_: Exception) {
+        }
 
         val daysJson = prefs.getString("${p}focus_days_json", "{}") ?: "{}"
         val daysMap = mutableMapOf<String, Int>()
@@ -286,9 +342,17 @@ object VexoraStudyToolsManager {
             bestWordStreak = bestWord,
             learnedVocabIds = learnedVocab,
             breathingSessions = breathingSessions,
+            intervalSessions = intervalSessions,
             bestPeriodicScore = bestPeriodic,
+            bestMathSprintScore = bestMathSprint,
+            bestReadingWpm = bestReadingWpm,
+            bestTypingWpm = bestTypingWpm,
+            favoriteAtlasIds = favoriteAtlas,
             habits = initialHabits,
             habitXpClaimedKeys = habitXpClaimed,
+            grades = parsedGrades,
+            massiveCompletedBySubject = massiveMap,
+            lessonBestScores = bestScoresMap,
             tasks = parsedTasks.sortedWith(compareBy<StudyTask> { it.done }.thenByDescending { it.createdAtMs }),
             notes = parsedNotes.sortedWith(compareByDescending<StudyNote> { it.pinned }.thenByDescending { it.updatedAtMs }),
         )
@@ -524,101 +588,154 @@ object VexoraStudyToolsManager {
         persistHabits(context, _state.value.habits.filterNot { it.id == habitId })
     }
 
-    fun recordBreathingSession(context: Context) {
-        val next = _state.value.breathingSessions + 1
-        _state.value = _state.value.copy(breathingSessions = next)
-        val p = keyPrefix(activeUid())
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt("${p}breathing_sessions", next)
-            .apply()
-    }
-
-    fun recordPeriodicScore(context: Context, score: Int): Boolean {
+    fun recordMathSprintScore(context: Context, score: Int): Boolean {
         val safe = score.coerceAtLeast(0)
         val current = _state.value
-        val isBest = safe > current.bestPeriodicScore
+        val isBest = safe > current.bestMathSprintScore
         if (isBest) {
-            _state.value = current.copy(bestPeriodicScore = safe)
+            _state.value = current.copy(bestMathSprintScore = safe)
             val p = keyPrefix(activeUid())
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putInt("${p}periodic_best_score", safe)
+                .putInt("${p}math_sprint_best", safe)
                 .apply()
         }
         return isBest
     }
 
-    private fun serializeHabits(habits: List<StudyHabit>): JSONArray {
-        val arr = JSONArray()
-        habits.forEach { h ->
-            val datesArr = JSONArray()
-            h.completedDateKeys.sortedDescending().take(120).forEach { datesArr.put(it) }
-            arr.put(
-                JSONObject().apply {
-                    put("id", h.id)
-                    put("title", h.title)
-                    put("category", h.category)
-                    put("completedDateKeys", datesArr)
-                    put("createdAtMs", h.createdAtMs)
-                }
-            )
+    fun toggleAtlasFavorite(context: Context, atlasId: String): Boolean {
+        val current = _state.value
+        val next = current.favoriteAtlasIds.toMutableSet()
+        val isFav = if (atlasId in next) {
+            next.remove(atlasId)
+            false
+        } else {
+            next.add(atlasId)
+            true
         }
-        return arr
-    }
-
-    private fun persistHabits(context: Context, habits: List<StudyHabit>, claimedKeys: Set<String> = _state.value.habitXpClaimedKeys) {
-        _state.value = _state.value.copy(habits = habits, habitXpClaimedKeys = claimedKeys)
+        _state.value = current.copy(favoriteAtlasIds = next)
         val p = keyPrefix(activeUid())
-        val trimmedClaimed = claimedKeys.sortedDescending().take(120).toSet()
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean("${p}habits_initialized", true)
-            .putString("${p}habits_json", serializeHabits(habits).toString())
-            .putStringSet("${p}habit_xp_claimed", trimmedClaimed)
+            .putStringSet("${p}favorite_atlas", next)
+            .apply()
+        return isFav
+    }
+
+    fun recordReadingWpm(context: Context, wpm: Int): Boolean {
+        val safe = wpm.coerceIn(50, 1200)
+        val current = _state.value
+        val isBest = safe > current.bestReadingWpm
+        if (isBest) {
+            _state.value = current.copy(bestReadingWpm = safe)
+            val p = keyPrefix(activeUid())
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt("${p}reading_best_wpm", safe)
+                .apply()
+        }
+        return isBest
+    }
+
+    fun recordTypingWpm(context: Context, wpm: Int): Boolean {
+        val safe = wpm.coerceIn(1, 300)
+        val current = _state.value
+        val isBest = safe > current.bestTypingWpm
+        if (isBest) {
+            _state.value = current.copy(bestTypingWpm = safe)
+            val p = keyPrefix(activeUid())
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt("${p}typing_best_wpm", safe)
+                .apply()
+        }
+        return isBest
+    }
+
+    fun recordIntervalSession(context: Context) {
+        val next = _state.value.intervalSessions + 1
+        _state.value = _state.value.copy(intervalSessions = next)
+        val p = keyPrefix(activeUid())
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt("${p}interval_sessions", next)
             .apply()
     }
 
-    fun addHabit(context: Context, title: String, category: String) {
-        val clean = title.trim().take(60)
+    private fun persistGrades(context: Context, grades: List<GradeEntry>) {
+        _state.value = _state.value.copy(grades = grades)
+        val arr = JSONArray()
+        grades.forEach { g ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", g.id)
+                    put("subject", g.subject)
+                    put("score", g.score)
+                    put("weight", g.weight)
+                }
+            )
+        }
+        val p = keyPrefix(activeUid())
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString("${p}grades_json", arr.toString())
+            .apply()
+    }
+
+    fun addGrade(context: Context, subject: String, score: Double, weight: Double) {
+        val clean = subject.trim().take(50)
         if (clean.isBlank()) return
-        val next = _state.value.habits + StudyHabit(
+        val next = _state.value.grades + GradeEntry(
             id = UUID.randomUUID().toString(),
-            title = clean,
-            category = category.ifBlank { "Estudio" },
+            subject = clean,
+            score = score.coerceIn(0.0, 100.0),
+            weight = weight.coerceIn(0.1, 100.0),
         )
-        persistHabits(context, next)
+        persistGrades(context, next)
+    }
+
+    fun deleteGrade(context: Context, gradeId: String) {
+        persistGrades(context, _state.value.grades.filterNot { it.id == gradeId })
     }
 
     /**
-     * Toggles a habit for today. Returns true if XP should be awarded (first completion today).
+     * Marks a massive curriculum lesson (1..5000) completed offline for this user.
+     * Returns true if newly completed (so XP is granted strictly once per lesson).
      */
-    fun toggleHabitToday(context: Context, habitId: String): Boolean {
-        val today = todayKey()
-        val claimKey = "${habitId}_${today}"
-        var newlyCompletedForXp = false
+    fun markMassiveLessonDone(context: Context, subjectId: String, lessonNumber: Int): Boolean {
         val current = _state.value
-        val nextClaimed = current.habitXpClaimedKeys.toMutableSet()
-        val nextHabits = current.habits.map { h ->
-            if (h.id != habitId) return@map h
-            val dates = h.completedDateKeys.toMutableSet()
-            if (today in dates) {
-                dates.remove(today)
-            } else {
-                dates.add(today)
-                if (claimKey !in nextClaimed) {
-                    nextClaimed.add(claimKey)
-                    newlyCompletedForXp = true
-                }
-            }
-            h.copy(completedDateKeys = dates)
-        }
-        persistHabits(context, nextHabits, nextClaimed)
-        return newlyCompletedForXp
+        val existing = current.massiveCompletedBySubject[subjectId].orEmpty()
+        if (lessonNumber in existing) return false
+        val updatedSet = existing + lessonNumber
+        val updatedMap = current.massiveCompletedBySubject.toMutableMap().apply { put(subjectId, updatedSet) }
+        _state.value = current.copy(massiveCompletedBySubject = updatedMap)
+        val p = keyPrefix(activeUid())
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("${p}massive_done_$subjectId", updatedSet.map { it.toString() }.toSet())
+            .apply()
+        return true
     }
 
-    fun deleteHabit(context: Context, habitId: String) {
-        persistHabits(context, _state.value.habits.filterNot { it.id == habitId })
+    /**
+     * Records the best quiz score (0..3) achieved on an academy lesson offline.
+     * Used to display YELLOW (2/3) and GREEN (3/3) mastery colors and unlock the next lesson.
+     */
+    fun recordLessonBestScore(context: Context, lessonId: String, correct: Int) {
+        val clamped = correct.coerceIn(0, 3)
+        if (clamped <= 0) return
+        val current = _state.value
+        val prev = current.lessonBestScores[lessonId] ?: 0
+        if (clamped <= prev) return
+        val updated = current.lessonBestScores.toMutableMap().apply { put(lessonId, clamped) }
+        _state.value = current.copy(lessonBestScores = updated)
+        val obj = JSONObject()
+        updated.forEach { (k, v) -> obj.put(k, v) }
+        val p = keyPrefix(activeUid())
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString("${p}lesson_best_scores_json", obj.toString())
+            .apply()
     }
 
     private fun persistTasks(context: Context, tasks: List<StudyTask>) {

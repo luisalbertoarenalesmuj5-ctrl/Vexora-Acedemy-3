@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,8 +33,10 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -71,11 +75,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.MaestroVoicePreset
 import com.example.core.VexoraHeartsManager
+import com.example.core.VexoraStudyToolsManager
+import com.example.core.rememberStudyToolsState
 import com.example.core.rememberVexoraHearts
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
 import com.example.data.AcademyContent
 import com.example.data.LessonBank
+import com.example.data.MassiveCurriculumEngine
 import com.example.model.CustomLesson
 import com.example.model.InteractiveQuestion
 import com.example.model.LessonContent
@@ -83,8 +90,11 @@ import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
 import com.example.ui.components.HeartsHudPill
 import com.example.ui.components.HeartsRow
+import com.example.ui.components.LessonNodeVisualState
+import com.example.ui.components.LessonPathNode
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.OutOfHeartsCard
+import com.example.ui.components.VexoraLessonPathMap
 import com.example.ui.components.VirtualTeacherAvatar
 import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.XpProgressBar
@@ -109,8 +119,10 @@ fun AcademiesHubScreen(
     onOpenSubject: (String) -> Unit,
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
+    onOpenMassiveLessons: (String) -> Unit = {},
 ) {
     val heartsState = rememberVexoraHearts()
+    val studyState = rememberStudyToolsState()
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
@@ -175,6 +187,54 @@ fun AcademiesHubScreen(
                     )
                 }
             }
+            item {
+                val totalMassive = MassiveCurriculumEngine.TOTAL_LESSONS
+                val doneMassive = studyState.totalMassiveCompleted
+                GlassCard(
+                    glowColor = VexoraGold,
+                    modifier = Modifier.fillMaxWidth().testTag("hub_massive_lessons_banner"),
+                    onClick = { onOpenMassiveLessons("all") },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(VexoraGold, VexoraAmber))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.LibraryBooks, "Biblioteca de 620,000 lecciones", tint = VexoraVoid, modifier = Modifier.size(26.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Biblioteca 620,000 Lecciones",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = VexoraGold,
+                            )
+                            Text(
+                                "${MassiveCurriculumEngine.TOTAL_TRACK_COUNT} opciones × 20,000 lecciones • Mapa Vexora • $doneMassive/$totalMassive",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextSecondary,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = VexoraGold,
+                        ) {
+                            Text(
+                                "Abrir »",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = VexoraVoid,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+            }
             items(AcademyContent.subjects, key = { it.id }) { subject ->
                 val lessons = AcademyContent.lessonsForSubject(subject.id)
                 val completed = lessons.count { it.id in profile.completedLessonIds }
@@ -201,7 +261,7 @@ fun AcademiesHubScreen(
                             Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 XpProgressBar(progress, Modifier.weight(1f), subject.color, subject.accentColor)
-                                Text("$completed/${lessons.size} • ${AcademyContent.questionsForSubject(subject.id).size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                                Text("$completed/${lessons.size} + 20,000 lecc. • ${AcademyContent.questionsForSubject(subject.id).size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
                             }
                         }
                     }
@@ -222,6 +282,7 @@ fun SubjectDetailScreen(
     onOpenCodeLab: () -> Unit,
     onOpenExam: (String) -> Unit,
     onOpenFlashcards: (String) -> Unit = {},
+    onOpenMassiveLessons: (String) -> Unit = {},
     onAskTeacher: (subjectId: String, prompt: String) -> Unit = { _, _ -> },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -246,9 +307,12 @@ fun SubjectDetailScreen(
         }
     }
     val allLessons = builtInLessons + extraLessons
+    val studyState = rememberStudyToolsState()
     val completedCount = builtInLessons.count { it.id in profile.completedLessonIds }
     val certificateUnlocked = builtInLessons.isNotEmpty() && completedCount == builtInLessons.size
     var activeLesson by remember { mutableStateOf<LessonContent?>(null) }
+    var lockedNotice by remember { mutableStateOf<String?>(null) }
+    var showMapMode by remember { mutableStateOf(true) }
 
     val heartsState = rememberVexoraHearts()
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -336,53 +400,369 @@ fun SubjectDetailScreen(
                             testTag = "subject_flashcards_button",
                             onClick = { onOpenFlashcards(subject.id) },
                         )
+                        NeonGameButton(
+                            text = "20,000 Lecciones Ultra Pro »",
+                            icon = Icons.Default.LibraryBooks,
+                            startColor = VexoraGold,
+                            endColor = VexoraAmber,
+                            textColor = VexoraVoid,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "subject_massive_lessons_button",
+                            onClick = { onOpenMassiveLessons(subject.id) },
+                        )
                     }
                 }
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Lecciones jugables ($completedCount/${builtInLessons.size})", style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
-                    Text("Supera el desafío de 3 preguntas de cada lección para ganar XP y monedas.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                val greenCount = allLessons.count { (studyState.lessonBestScores[it.id] ?: 0) >= 3 }
+                val yellowCount = allLessons.count {
+                    val s = studyState.lessonBestScores[it.id] ?: 0
+                    (s == 2) || (s == 0 && it.id in profile.completedLessonIds)
                 }
-            }
-
-            items(allLessons, key = { it.id }) { lesson ->
-                val done = lesson.id in profile.completedLessonIds
-                GlassCard(
-                    glowColor = if (done) VexoraEmerald else subject.color,
-                    onClick = { activeLesson = lesson },
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background((if (done) VexoraEmerald else subject.color).copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (done) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
-                                contentDescription = if (done) "Completada" else "Jugar ${lesson.title}",
-                                tint = if (done) VexoraEmerald else subject.accentColor,
-                                modifier = Modifier.size(26.dp),
-                            )
+                val lockedCount = allLessons.indices.count { idx ->
+                    if (idx == 0) false else {
+                        val prev = allLessons[idx - 1]
+                        (studyState.lessonBestScores[prev.id] ?: 0) < 2 && prev.id !in profile.completedLessonIds
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Mapa de Lecciones ($completedCount/${builtInLessons.size})", style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
+                            Text("2/3 Amarillo • 3/3 Verde • Desbloqueo con candado", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(lesson.title, style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
-                            Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
-                            Text(
-                                text = if (done) "${lesson.difficulty} • Superada • Repasar para +20/+35 XP"
-                                else "${lesson.difficulty} • Desafío 3 preg. • Hasta +${lesson.xpReward + 25} XP",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (done) VexoraEmerald else VexoraGold,
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (showMapMode) subject.color.copy(alpha = 0.25f) else VexoraSurface,
+                                border = BorderStroke(1.dp, if (showMapMode) subject.color else VexoraBorder),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("subject_view_map_button").clickable { showMapMode = true },
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Default.Map, "Vista mapa", tint = if (showMapMode) subject.color else VexoraTextSecondary, modifier = Modifier.size(16.dp))
+                                    Text("Mapa", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if (showMapMode) subject.color else VexoraTextSecondary)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (!showMapMode) subject.color.copy(alpha = 0.25f) else VexoraSurface,
+                                border = BorderStroke(1.dp, if (!showMapMode) subject.color else VexoraBorder),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("subject_view_list_button").clickable { showMapMode = false },
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Default.ViewList, "Vista lista", tint = if (!showMapMode) subject.color else VexoraTextSecondary, modifier = Modifier.size(16.dp))
+                                    Text("Lista", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if (!showMapMode) subject.color else VexoraTextSecondary)
+                                }
+                            }
+                        }
+                    }
+                    // Live Mastery Summary Strip
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = VexoraEmerald.copy(alpha = 0.14f), border = BorderStroke(1.dp, VexoraEmerald.copy(alpha = 0.5f)), modifier = Modifier.weight(1f)) {
+                            Text("● 3/3: $greenCount", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraEmerald, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 7.dp))
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = VexoraGold.copy(alpha = 0.14f), border = BorderStroke(1.dp, VexoraGold.copy(alpha = 0.5f)), modifier = Modifier.weight(1f)) {
+                            Text("● 2/3: $yellowCount", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraGold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 7.dp))
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = VexoraSurface, border = BorderStroke(1.dp, VexoraBorder), modifier = Modifier.weight(1f)) {
+                            Text("🔒 $lockedCount", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraTextSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 7.dp))
                         }
                     }
                 }
             }
+
+            if (showMapMode) {
+                item {
+                    val pathNodes = allLessons.mapIndexed { index, lesson ->
+                        val storedScore = studyState.lessonBestScores[lesson.id] ?: 0
+                        val isLegacyDone = lesson.id in profile.completedLessonIds
+                        val bestScore = when {
+                            storedScore > 0 -> storedScore
+                            isLegacyDone -> 2
+                            else -> 0
+                        }
+                        val passed = bestScore >= 2 || isLegacyDone
+                        val unlocked = if (index == 0) true else {
+                            val prev = allLessons[index - 1]
+                            val prevScore = studyState.lessonBestScores[prev.id] ?: 0
+                            prevScore >= 2 || prev.id in profile.completedLessonIds
+                        }
+                        val visualState = when {
+                            !unlocked -> LessonNodeVisualState.LOCKED
+                            bestScore >= 3 -> LessonNodeVisualState.PASSED_GREEN
+                            passed -> LessonNodeVisualState.PASSED_YELLOW
+                            else -> LessonNodeVisualState.CURRENT
+                        }
+                        LessonPathNode(
+                            id = lesson.id,
+                            number = index + 1,
+                            title = lesson.title,
+                            subtitle = when (visualState) {
+                                LessonNodeVisualState.LOCKED -> "Gana la #${index} (mín. 2/3)"
+                                LessonNodeVisualState.PASSED_GREEN -> "3/3 ¡Perfecta!"
+                                LessonNodeVisualState.PASSED_YELLOW -> "2/3 • Sube a 3/3"
+                                else -> "Mín. 2/3 • +${lesson.xpReward} XP"
+                            },
+                            state = visualState,
+                            scoreBadge = when (visualState) {
+                                LessonNodeVisualState.PASSED_GREEN -> "3/3"
+                                LessonNodeVisualState.PASSED_YELLOW -> "2/3"
+                                else -> null
+                            },
+                        )
+                    }
+                    // Keep only the first unpassed unlocked node pulsing as CURRENT
+                    val firstCurrentIdx = pathNodes.indexOfFirst { it.state == LessonNodeVisualState.CURRENT }
+                    val polishedNodes = pathNodes.mapIndexed { idx, n ->
+                        if (n.state == LessonNodeVisualState.CURRENT && idx != firstCurrentIdx) {
+                            n.copy(state = LessonNodeVisualState.UNLOCKED)
+                        } else {
+                            n
+                        }
+                    }
+                    GlassCard(glowColor = subject.color.copy(alpha = 0.55f), cornerRadius = 24.dp) {
+                        VexoraLessonPathMap(
+                            nodes = polishedNodes,
+                            accentColor = subject.color,
+                            secondaryColor = subject.accentColor,
+                            onNodeClick = { clicked ->
+                                val target = allLessons.getOrNull(clicked.number - 1) ?: return@VexoraLessonPathMap
+                                if (clicked.state != LessonNodeVisualState.LOCKED) {
+                                    activeLesson = target
+                                } else {
+                                    lockedNotice = "Esta lección tiene candado. Primero juega y gana la lección #${clicked.number - 1} (mínimo 2/3 respuestas correctas) para desbloquearla."
+                                }
+                            },
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(allLessons, key = { _, lesson -> lesson.id }) { index, lesson ->
+                    val storedScore = studyState.lessonBestScores[lesson.id] ?: 0
+                    val isLegacyDone = lesson.id in profile.completedLessonIds
+                    val bestScore = when {
+                        storedScore > 0 -> storedScore
+                        isLegacyDone -> 2
+                        else -> 0
+                    }
+                    val passed = bestScore >= 2 || isLegacyDone
+                    val unlocked = if (index == 0) true else {
+                        val prev = allLessons[index - 1]
+                        val prevScore = studyState.lessonBestScores[prev.id] ?: 0
+                        prevScore >= 2 || prev.id in profile.completedLessonIds
+                    }
+                    val isPerfect = bestScore >= 3
+                    val cardGlow = when {
+                        !unlocked -> VexoraBorder
+                        isPerfect -> VexoraEmerald
+                        passed -> VexoraGold
+                        else -> subject.color
+                    }
+                    val iconBg = when {
+                        !unlocked -> VexoraBorder.copy(alpha = 0.25f)
+                        isPerfect -> VexoraEmerald.copy(alpha = 0.24f)
+                        passed -> VexoraGold.copy(alpha = 0.24f)
+                        else -> subject.color.copy(alpha = 0.22f)
+                    }
+                    val iconTint = when {
+                        !unlocked -> VexoraTextSecondary.copy(alpha = 0.65f)
+                        isPerfect -> VexoraEmerald
+                        passed -> VexoraGold
+                        else -> subject.accentColor
+                    }
+                    val statusLabel = when {
+                        !unlocked -> "🔒 Bloqueada • Gana la lección #$index (mín. 2/3) para desbloquear"
+                        isPerfect -> "3/3 • ¡Perfecta! (Verde) • Repasar para +35 XP"
+                        passed -> "2/3 • Aprobada (Amarillo) • ¡Sube a 3/3 para Verde!"
+                        else -> "${lesson.difficulty} • Sin candado • Mín. 2/3 para avanzar"
+                    }
+                    GlassCard(
+                        glowColor = cardGlow,
+                        modifier = Modifier.testTag("lesson_card_${lesson.id}"),
+                        onClick = {
+                            if (unlocked) {
+                                activeLesson = lesson
+                            } else {
+                                lockedNotice = "Esta lección tiene candado. Primero juega y gana la lección #$index (mínimo 2/3 respuestas correctas) para desbloquearla."
+                            }
+                        },
+                    ) {
+                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(iconBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = when {
+                                        !unlocked -> Icons.Default.Lock
+                                        passed -> Icons.Default.CheckCircle
+                                        else -> Icons.Default.PlayArrow
+                                    },
+                                    contentDescription = when {
+                                        !unlocked -> "Bloqueada"
+                                        isPerfect -> "3/3 Perfecta"
+                                        passed -> "2/3 Aprobada"
+                                        else -> "Jugar ${lesson.title}"
+                                    },
+                                    tint = iconTint,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    "${index + 1}. ${lesson.title}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (!unlocked) VexoraTextSecondary else VexoraTextPrimary,
+                                )
+                                Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                                Text(
+                                    text = statusLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (passed) FontWeight.Bold else FontWeight.Normal),
+                                    color = when {
+                                        !unlocked -> VexoraTextSecondary.copy(alpha = 0.7f)
+                                        isPerfect -> VexoraEmerald
+                                        passed -> VexoraGold
+                                        else -> VexoraCyan
+                                    },
+                                )
+                            }
+                            if (passed) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = (if (isPerfect) VexoraEmerald else VexoraGold).copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, if (isPerfect) VexoraEmerald else VexoraGold),
+                                ) {
+                                    Text(
+                                        text = if (isPerfect) "3/3" else "2/3",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                        color = if (isPerfect) VexoraEmerald else VexoraGold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Biblioteca Ampliada (+20,000 lecciones)",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = VexoraGold,
+                    )
+                    Text(
+                        "4 niveles con mapa orbital: Fundamentos Pro, Maestría Aplicada, Élite Profesional y Leyenda Vexora (#1–20,000).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VexoraTextSecondary,
+                    )
+                }
+            }
+
+            val previewNums = listOf(1, 2, 5001, 10001, 15001, 20000)
+            items(previewNums, key = { "preview_${subject.id}_$it" }) { num ->
+                val ml = MassiveCurriculumEngine.lessonAt(subject.id, num)
+                val doneMassive = studyState.massiveCompletedBySubject[subject.id].orEmpty()
+                val isPreviewDone = num in doneMassive
+                val isPreviewUnlocked = num == 1 || (num - 1) in doneMassive
+                GlassCard(
+                    glowColor = when {
+                        isPreviewDone -> VexoraEmerald
+                        isPreviewUnlocked -> VexoraGold
+                        else -> VexoraBorder
+                    },
+                    onClick = { onOpenMassiveLessons(subject.id) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    when {
+                                        isPreviewDone -> VexoraEmerald.copy(alpha = 0.22f)
+                                        isPreviewUnlocked -> VexoraGold.copy(alpha = 0.22f)
+                                        else -> VexoraBorder.copy(alpha = 0.22f)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!isPreviewUnlocked) {
+                                Icon(Icons.Default.Lock, "Bloqueada", tint = VexoraTextSecondary, modifier = Modifier.size(20.dp))
+                            } else {
+                                Text(
+                                    text = "#$num",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    color = if (isPreviewDone) VexoraEmerald else VexoraGold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(ml.title, style = MaterialTheme.typography.titleSmall, color = if (isPreviewUnlocked) VexoraTextPrimary else VexoraTextSecondary, maxLines = 1)
+                            Text(
+                                if (isPreviewUnlocked) "${ml.difficulty} • +${ml.xpReward} XP • Mód. ${ml.moduleNumber}"
+                                else "🔒 Bloqueada • Completa la lección #${num - 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextSecondary,
+                            )
+                        }
+                        Icon(if (isPreviewUnlocked) Icons.Default.LibraryBooks else Icons.Default.Lock, "Estado", tint = if (isPreviewUnlocked) VexoraGold else VexoraTextSecondary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            item {
+                NeonGameButton(
+                    text = "Abrir las 20,000 lecciones de ${subject.name} »",
+                    icon = Icons.Default.LibraryBooks,
+                    startColor = VexoraGold,
+                    endColor = VexoraAmber,
+                    textColor = VexoraVoid,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "subject_bottom_massive_button",
+                    onClick = { onOpenMassiveLessons(subject.id) },
+                )
+            }
         }
+    }
+
+    lockedNotice?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { lockedNotice = null },
+            containerColor = VexoraSurface,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Lock, null, tint = VexoraGold)
+                    Text("Lección con candado", style = MaterialTheme.typography.titleLarge, color = VexoraTextPrimary)
+                }
+            },
+            text = { Text(msg, style = MaterialTheme.typography.bodyMedium, color = VexoraTextSecondary) },
+            confirmButton = {
+                NeonGameButton(
+                    text = "Entendido",
+                    startColor = VexoraGold,
+                    endColor = VexoraAmber,
+                    textColor = VexoraVoid,
+                    onClick = { lockedNotice = null },
+                )
+            },
+        )
     }
 
     activeLesson?.let { lesson ->
@@ -743,7 +1123,11 @@ private fun InteractiveLessonPlayDialog(
                             Icon(
                                 imageVector = if (passed) Icons.Default.EmojiEvents else Icons.Default.Refresh,
                                 contentDescription = null,
-                                tint = if (passed) VexoraGold else VexoraAmber,
+                                tint = when {
+                                    correctCount >= challenges.size -> VexoraEmerald
+                                    passed -> VexoraGold
+                                    else -> VexoraAmber
+                                },
                                 modifier = Modifier.size(56.dp),
                             )
                             Text(
@@ -752,13 +1136,17 @@ private fun InteractiveLessonPlayDialog(
                                 color = VexoraTextPrimary,
                             )
                             Text(
-                                text = if (passed) {
-                                    "¡Ganaste +$estXp XP y +$estCoins monedas con tu esfuerzo!"
-                                } else {
-                                    "Necesitas al menos ${LessonBank.MIN_PASS_CORRECT}/${challenges.size} para ganar XP. ¡0 XP otorgado — repasa y vuelve a jugar!"
+                                text = when {
+                                    correctCount >= challenges.size -> "¡VERDE 3/3 Perfecto! +$estXp XP y +$estCoins monedas • Siguiente lección desbloqueada."
+                                    passed -> "¡AMARILLO 2/3 Aprobada! +$estXp XP y +$estCoins monedas • Siguiente lección desbloqueada (juega otra vez para 3/3 Verde)."
+                                    else -> "Necesitas al menos ${LessonBank.MIN_PASS_CORRECT}/${challenges.size} para desbloquear la siguiente lección y ganar XP."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (passed) VexoraEmerald else VexoraRose,
+                                color = when {
+                                    correctCount >= challenges.size -> VexoraEmerald
+                                    passed -> VexoraGold
+                                    else -> VexoraRose
+                                },
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -818,6 +1206,7 @@ private fun InteractiveLessonPlayDialog(
                             testTag = "next_lesson_question_button",
                             onClick = {
                                 if (isLast) {
+                                    VexoraStudyToolsManager.recordLessonBestScore(context, lesson.id, correctCount)
                                     if (!rewardSubmitted && correctCount >= LessonBank.MIN_PASS_CORRECT) {
                                         rewardSubmitted = true
                                         onPassedChallenge(correctCount, challenges.size)
