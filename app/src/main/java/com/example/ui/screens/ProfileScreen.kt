@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,12 +139,31 @@ fun ProfileScreen(
                     Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         AvatarBadge(profile.avatarId, profile.equippedFrame, profile.equippedPet, size = 72.dp)
                         Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(profile.displayName, style = MaterialTheme.typography.headlineMedium, color = VexoraTextPrimary, modifier = Modifier.weight(1f, fill = false))
                                 IconButton(onClick = { showEditName = true }) {
                                     Icon(Icons.Default.Edit, "Editar nombre", tint = VexoraCyan, modifier = Modifier.size(18.dp))
                                 }
+                            }
+                            val rankTitle = when {
+                                level >= 20 -> "Gran Maestro Élite"
+                                level >= 12 -> "Estratega Pro"
+                                level >= 6 -> "Académico Avanzado"
+                                level >= 3 -> "Investigador Junior"
+                                else -> "Estudiante Inicial"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = VexoraCyan.copy(alpha = 0.16f),
+                                border = BorderStroke(0.8.dp, VexoraCyan.copy(alpha = 0.55f)),
+                            ) {
+                                Text(
+                                    text = "$rankTitle • Nivel $level",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VexoraCyan,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                                )
                             }
                             if (!userEmail.isNullOrBlank()) {
                                 Text(userEmail, style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
@@ -224,50 +244,80 @@ fun ProfileScreen(
                             Text("$weekTotal min (7 días)", style = MaterialTheme.typography.labelMedium, color = VexoraEmerald)
                         }
 
-                        // Real 7-day bar chart via Canvas
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(92.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            week.forEach { day ->
-                                val barFraction = (day.minutes.toFloat() / maxMin.toFloat()).coerceIn(0f, 1f)
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Bottom,
-                                ) {
-                                    Text(
-                                        text = if (day.minutes > 0) "${day.minutes}" else "",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (day.isToday) VexoraGold else VexoraTextSecondary,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Canvas(modifier = Modifier.width(18.dp).height(54.dp)) {
-                                        val h = (size.height * barFraction).coerceAtLeast(if (day.isToday) 6.dp.toPx() else 3.dp.toPx())
-                                        drawRoundRect(
-                                            color = VexoraBorder.copy(alpha = 0.35f),
-                                            size = size,
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                        // Real 7-day bar chart via Canvas with daily goal marker
+                        val goalMin = studyState.dailyGoalMinutes.coerceAtLeast(1)
+                        val goalFraction = (goalMin.toFloat() / maxMin.toFloat()).coerceIn(0f, 1f)
+                        Box(modifier = Modifier.fillMaxWidth().height(98.dp)) {
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 18.dp),
+                            ) {
+                                val goalY = size.height * (1f - goalFraction)
+                                drawLine(
+                                    color = VexoraGold.copy(alpha = 0.42f),
+                                    start = androidx.compose.ui.geometry.Offset(0f, goalY),
+                                    end = androidx.compose.ui.geometry.Offset(size.width, goalY),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(98.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                week.forEach { day ->
+                                    val barFraction = (day.minutes.toFloat() / maxMin.toFloat()).coerceIn(0f, 1f)
+                                    val metGoal = day.minutes >= goalMin
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom,
+                                    ) {
+                                        Text(
+                                            text = if (day.minutes > 0) "${day.minutes}" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (metGoal || day.isToday) VexoraGold else VexoraTextSecondary,
                                         )
-                                        drawRoundRect(
-                                            brush = Brush.verticalGradient(
-                                                if (day.isToday) listOf(VexoraGold, VexoraCyan) else listOf(VexoraCyan, VexoraPurple)
-                                            ),
-                                            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
-                                            size = androidx.compose.ui.geometry.Size(size.width, h),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                        Spacer(Modifier.height(2.dp))
+                                        Canvas(modifier = Modifier.width(18.dp).height(54.dp)) {
+                                            val h = (size.height * barFraction).coerceAtLeast(if (day.isToday) 6.dp.toPx() else 3.dp.toPx())
+                                            drawRoundRect(
+                                                color = VexoraBorder.copy(alpha = 0.35f),
+                                                size = size,
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                            )
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    when {
+                                                        metGoal -> listOf(VexoraEmerald, VexoraCyan)
+                                                        day.isToday -> listOf(VexoraGold, VexoraCyan)
+                                                        else -> listOf(VexoraCyan, VexoraPurple)
+                                                    }
+                                                ),
+                                                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
+                                                size = androidx.compose.ui.geometry.Size(size.width, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = day.shortLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (day.isToday) VexoraCyan else VexoraTextSecondary,
                                         )
                                     }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = day.shortLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (day.isToday) VexoraCyan else VexoraTextSecondary,
-                                    )
                                 }
                             }
                         }
+                        Text(
+                            text = "Meta diaria: $goalMin min (línea punteada dorada)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VexoraTextSecondary,
+                        )
 
                         // Quick launchers to new Pro tools
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,11 +361,12 @@ fun ProfileScreen(
 
                         // 8-Academy mastery breakdown
                         Text("Dominio por Academia", style = MaterialTheme.typography.titleSmall, color = VexoraTextPrimary)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             AcademyContent.subjects.forEach { subject ->
                                 val lessons = AcademyContent.lessonsForSubject(subject.id)
                                 val done = lessons.count { it.id in profile.completedLessonIds }
                                 val ratio = if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size.toFloat()
+                                val pct = (ratio * 100).toInt()
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -323,21 +374,28 @@ fun ProfileScreen(
                                 ) {
                                     Text(
                                         text = subject.shortName,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = VexoraTextSecondary,
                                         modifier = Modifier.width(68.dp),
                                         maxLines = 1,
                                     )
                                     XpProgressBar(
                                         progress = ratio,
-                                        modifier = Modifier.weight(1f).height(7.dp),
+                                        modifier = Modifier.weight(1f).height(8.dp),
                                         startColor = subject.color,
                                         endColor = subject.accentColor,
                                     )
                                     Text(
+                                        text = "$pct%",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = subject.accentColor,
+                                        modifier = Modifier.width(34.dp),
+                                        textAlign = TextAlign.End,
+                                    )
+                                    Text(
                                         text = "$done/${lessons.size}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = subject.accentColor,
+                                        color = VexoraTextSecondary,
                                         modifier = Modifier.width(34.dp),
                                         textAlign = TextAlign.End,
                                     )
@@ -370,17 +428,38 @@ fun ProfileScreen(
                 }
             }
 
-            // Digital Certificates
+            // Digital Diplomas PDF
             item {
                 GlassCard(glowColor = VexoraGold) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.WorkspacePremium, null, tint = VexoraGold)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Certificados Digitales (${certificates.size})", style = MaterialTheme.typography.titleMedium, color = VexoraGold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.WorkspacePremium, null, tint = VexoraGold)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Diplomas PDF (${certificates.size})", style = MaterialTheme.typography.titleMedium, color = VexoraGold)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = VexoraCyan.copy(alpha = 0.16f),
+                            ) {
+                                Text(
+                                    text = "PDF Real",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VexoraCyan,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                         if (certificates.isEmpty()) {
-                            Text("Completa todas las lecciones de una academia para ganar tu certificado digital de finalización (no es título académico oficial).", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary)
+                            Text(
+                                "Completa una academia (Programación, Matemáticas, Comunicación, etc.), los Desafíos de Código o aprueba un examen con 80%+ para desbloquear tu Diploma PDF descargable.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VexoraTextSecondary,
+                            )
                         } else {
                             certificates.forEach { cert ->
                                 Surface(
@@ -389,12 +468,26 @@ fun ProfileScreen(
                                     border = BorderStroke(1.dp, VexoraGold),
                                     modifier = Modifier.fillMaxWidth().clickable { activeCert = cert },
                                 ) {
-                                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Column {
-                                            Text(cert.subjectName, style = MaterialTheme.typography.titleSmall, color = VexoraGold)
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(cert.subjectName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = VexoraGold)
                                             Text("Código: ${cert.certificateCode} • ${cert.completedDate}", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
                                         }
-                                        Text("Ver »", style = MaterialTheme.typography.labelMedium, color = VexoraCyan)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = VexoraCyan.copy(alpha = 0.22f),
+                                        ) {
+                                            Text(
+                                                text = "Ver PDF »",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = VexoraCyan,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -709,7 +802,7 @@ fun ProfileScreen(
                             onClick = onSignOut,
                         )
                         Text(
-                            text = "Vexora Academy v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Mapa Orbital • 620,000 lecciones",
+                            text = "Vexora Academy v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Edición Ultra Pro • 620,000 lecciones",
                             style = MaterialTheme.typography.labelSmall,
                             color = VexoraTextSecondary,
                             textAlign = TextAlign.Center,
@@ -747,41 +840,9 @@ fun ProfileScreen(
     }
 
     activeCert?.let { cert ->
-        AlertDialog(
-            onDismissRequest = { activeCert = null },
-            containerColor = VexoraVoid,
-            title = null,
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF0E1B42), Color(0xFF1E0F47), Color(0xFF0B1433))), RoundedCornerShape(20.dp))
-                        .padding(3.dp)
-                        .background(Brush.linearGradient(listOf(VexoraGold, VexoraCyan, VexoraGold)), RoundedCornerShape(18.dp))
-                        .padding(2.dp)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF0D193D), Color(0xFF1A0D3D))), RoundedCornerShape(16.dp))
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Default.WorkspacePremium, "Sello de certificado", tint = VexoraGold, modifier = Modifier.size(54.dp))
-                    Text("CERTIFICADO DIGITAL", style = MaterialTheme.typography.titleLarge, color = VexoraGold)
-                    Text("VEXORA ACADEMY", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Otorgado a:", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
-                    Text(cert.studentName, style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
-                    Text("Por completar satisfactoriamente la academia de ${cert.subjectName}", style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary, textAlign = TextAlign.Center)
-                    Text("Nivel alcanzado: ${cert.levelReached} • Fecha: ${cert.completedDate}", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
-                    Text("ID: ${cert.certificateCode}", style = MaterialTheme.typography.labelMedium, color = VexoraGold)
-                    Text(
-                        "Certificado de curso completado dentro de Vexora Academy. No constituye un título académico oficial.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = VexoraTextSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            },
-            confirmButton = { TextButton(onClick = { activeCert = null }) { Text("Cerrar", color = VexoraGold) } },
+        com.example.ui.components.DiplomaPreviewDialog(
+            cert = cert,
+            onDismiss = { activeCert = null },
         )
     }
 }

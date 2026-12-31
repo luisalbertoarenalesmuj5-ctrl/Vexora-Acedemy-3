@@ -277,13 +277,25 @@ class VexoraViewModel(
             if (allDone) {
                 val subject = AcademyContent.subjectById(subjectId)
                 val level = LevelCalculator.levelFromXp((profile.xp + earnedXp).toInt())
-                viewModelScope.launch {
-                    repository.issueCertificate(profile.displayName, subject.id, subject.name, level)
-                        .onSuccess { cert ->
-                            _toastMessage.value = "¡Certificado desbloqueado: ${cert.subjectName} (${cert.certificateCode})!"
-                        }
-                }
+                issueCertificateIfMissing(profile.displayName, subject.id, subject.name, level)
             }
+        }
+    }
+
+    private fun issueCertificateIfMissing(
+        studentName: String,
+        subjectId: String,
+        subjectName: String,
+        levelReached: Int,
+    ) {
+        val existing = (certificatesState.value as? UiState.Success)?.data.orEmpty()
+        if (existing.any { it.id == "cert_$subjectId" || it.subjectId == subjectId }) return
+        viewModelScope.launch {
+            repository.issueCertificate(studentName, subjectId, subjectName, levelReached)
+                .onSuccess { cert ->
+                    soundManager.playLevelUp()
+                    _toastMessage.value = "¡Diploma PDF desbloqueado: ${cert.subjectName} (${cert.certificateCode})!"
+                }
         }
     }
 
@@ -303,6 +315,18 @@ class VexoraViewModel(
             "lastStudyDate" to todayIso(),
         )
         updateWithLevelCheck(profile, updates, "¡Reto de código superado! +$earnedXp XP y +$earnedCoins monedas")
+
+        val allChallengesDone = AcademyContent.codeChallenges.isNotEmpty() &&
+            AcademyContent.codeChallenges.all { "code_${it.id}" in nextIds }
+        if (allChallengesDone) {
+            val level = LevelCalculator.levelFromXp((profile.xp + earnedXp).toInt())
+            issueCertificateIfMissing(
+                studentName = profile.displayName,
+                subjectId = "codelab",
+                subjectName = "Desafíos de Programación (Code Lab)",
+                levelReached = level,
+            )
+        }
     }
 
     fun recordExamResult(
@@ -337,6 +361,17 @@ class VexoraViewModel(
             else if (pct >= 60) "¡Examen aprobado ($score/$safeTotal)! +$xpEarned XP y +$coinsEarned monedas"
             else "Examen finalizado ($score/$safeTotal): +$xpEarned XP por tus aciertos. ¡Llega al 60% para el bono!",
         )
+
+        if (subjectId != "all" && pct >= 80) {
+            val subject = AcademyContent.subjectById(subjectId)
+            val level = LevelCalculator.levelFromXp((profile.xp + xpEarned.toLong()).toInt())
+            issueCertificateIfMissing(
+                studentName = profile.displayName,
+                subjectId = "exam_${subject.id}",
+                subjectName = subject.name,
+                levelReached = level,
+            )
+        }
     }
 
     fun claimMission(mission: MissionItem) {

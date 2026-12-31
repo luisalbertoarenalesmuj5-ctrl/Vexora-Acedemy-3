@@ -10,7 +10,6 @@ import com.example.model.MissionItem
 import com.example.model.MissionPeriod
 import com.example.model.ShopCategory
 import com.example.model.ShopItem
-import com.example.model.WorldZone
 import com.example.ui.theme.SubjectCode
 import com.example.ui.theme.SubjectEnglish
 import com.example.ui.theme.SubjectLang
@@ -348,20 +347,6 @@ object AcademyContent {
         ShopItem("pet_phoenix", "Fénix Digital", "Mascota mítica que celebra tus rachas", ShopCategory.PET, 1500, 30, VexoraOrange, VexoraGold, "P"),
         ShopItem("fx_spark", "Chispas Neon", "Efecto luminoso para tu perfil", ShopCategory.EFFECT, 550, 0, VexoraCyan, VexoraPurple, "S"),
         ShopItem("fx_aurora", "Aurora Cósmica", "Resplandor multicolor legendario", ShopCategory.EFFECT, 1100, 15, VexoraEmerald, VexoraPurple, "A"),
-    )
-
-    val worldZones: List<WorldZone> = listOf(
-        WorldZone("programacion", "Ciudad de Programación", "Torre Binaria", "Byte", "¡Bienvenido, coder! Supera desafíos de Python, HTML, JS, Git e IA aquí.", 1, 0.24f, 0.09f, SubjectCode),
-        WorldZone("special_codelab", "Arena de Código", "Laboratorio Interactivo", "Byte Pro", "Escribe, ejecuta y corrige código real para ganar grandes recompensas.", 1, 0.74f, 0.13f, VexoraElectricBlue),
-        WorldZone("matematicas", "Reino de Matemáticas", "Ciudadela Sigma", "Sigma", "Desbloquea portales resolviendo álgebra, funciones, sistemas y geometría.", 1, 0.26f, 0.24f, SubjectMath),
-        WorldZone("comunicacion", "Biblioteca de Comunicación", "Gran Archivo", "Lira", "Las palabras son poder. Aprende ortografía, oratoria, literatura y escritura.", 1, 0.76f, 0.29f, SubjectLang),
-        WorldZone("special_ai", "Santuario Prof. Vexor", "Templo Maestro IA", "Prof. Vexor", "¡Entra a clase! Pregúntame por voz, escúchame en vivo o genera exámenes IA.", 1, 0.50f, 0.42f, VexoraGold),
-        WorldZone("finanzas", "Distrito Financiero", "Bóveda Estratégica", "Aura", "Domina presupuesto, ahorro, interés compuesto, emprendimiento e inversión.", 2, 0.24f, 0.53f, SubjectFinance),
-        WorldZone("ciencias_naturales", "Laboratorio de Ciencias", "Domo Bio-Solar", "Dr. Nova", "Experimenta con biología, genética, química, física, ecología y planetas.", 2, 0.76f, 0.57f, SubjectScience),
-        WorldZone("ciencias_sociales", "Mundo de Historia", "Templo del Tiempo", "Crono", "Viaja desde la civilización maya en Guatemala hasta la Revolución Industrial.", 2, 0.24f, 0.69f, SubjectSocial),
-        WorldZone("ingles", "Ciudad del Inglés", "Puente Global", "Alex", "Ready? Practice grammar, modal verbs, present perfect and interviews!", 3, 0.76f, 0.73f, SubjectEnglish),
-        WorldZone("tecnologia", "Centro Tecnológico", "Núcleo Cyber", "Vex", "Descubre redes, UI/UX, ciberseguridad, IA y robótica automatizada.", 3, 0.30f, 0.83f, SubjectTech),
-        WorldZone("special_exam", "Torre de Exámenes", "Coliseo Final Vexora", "Oráculo", "¡Demuestra todo lo que sabes en el Gran Examen Mixto de 8 academias!", 1, 0.54f, 0.93f, VexoraPurple),
     )
 
     fun subjectById(id: String): AcademySubject = subjects.firstOrNull { it.id == id } ?: subjects.first()

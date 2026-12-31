@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -111,7 +110,6 @@ import com.example.ui.screens.TypingTestScreen
 import com.example.ui.screens.UnitConverterScreen
 import com.example.ui.screens.VexoraAiScreen
 import com.example.ui.screens.WordGuessGameScreen
-import com.example.ui.screens.WorldMapScreen
 import com.example.ui.screens.performSignOut
 import com.example.ui.theme.VexoraAcademyTheme
 import com.example.ui.theme.VexoraCyan
@@ -135,7 +133,6 @@ private data class NavTab(val route: String, val label: String, val icon: ImageV
 private object Routes {
     const val HOME = "home"
     const val ACADEMIES = "academies"
-    const val WORLD = "world"
     const val AI = "ai"
     const val PROFILE = "profile"
     const val SUBJECT = "subject/{subjectId}"
@@ -280,7 +277,6 @@ private fun VexoraAuthenticatedApp(
             currentRoute == Routes.SPEED_READER || currentRoute == Routes.TYPING_TEST ||
             currentRoute == Routes.GPA_CALC || currentRoute == Routes.INTERVAL_STUDY -> Routes.HOME
         currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute == Routes.CODELAB || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS || currentRoute == Routes.MASSIVE_LESSONS -> Routes.ACADEMIES
-        currentRoute == Routes.WORLD -> Routes.WORLD
         currentRoute == Routes.AI -> Routes.AI
         currentRoute == Routes.PROFILE || currentRoute == Routes.ADMIN -> Routes.PROFILE
         else -> Routes.HOME
@@ -327,7 +323,6 @@ private fun VexoraAuthenticatedApp(
         listOf(
             NavTab(Routes.HOME, "Inicio", Icons.Default.Home),
             NavTab(Routes.ACADEMIES, "Academias", Icons.Default.School),
-            NavTab(Routes.WORLD, "Mundo", Icons.Default.Public),
             NavTab(Routes.AI, "Maestro", Icons.Default.Psychology),
             NavTab(Routes.PROFILE, "Perfil", Icons.Default.Person),
         )
@@ -445,7 +440,6 @@ private fun VexoraAuthenticatedApp(
                                         announcements = announcements,
                                         isAdmin = vexoraViewModel.isAdmin,
                                         onContinueLearning = { navigateToTab(Routes.ACADEMIES) },
-                                        onEnterWorld = { navigateToTab(Routes.WORLD) },
                                         onOpenSubject = { id -> safeNavigate("subject/$id") },
                                         onOpenMissions = { safeNavigate(Routes.MISSIONS) },
                                         onOpenRanking = { safeNavigate(Routes.RANKING) },
@@ -538,15 +532,6 @@ private fun VexoraAuthenticatedApp(
                                             pendingAiPrompt = prompt
                                             navigateToTab(Routes.AI)
                                         },
-                                    )
-                                }
-                                composable(Routes.WORLD) {
-                                    WorldMapScreen(
-                                        profile = activeProfile,
-                                        onEnterZoneSubject = { id -> safeNavigate("subject/$id") },
-                                        onStartZoneExam = { id -> safeNavigate("exam/$id") },
-                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
-                                        onOpenAi = { navigateToTab(Routes.AI) },
                                     )
                                 }
                                 composable(
@@ -823,7 +808,7 @@ private fun VexoraAuthenticatedApp(
             containerColor = VexoraSurface,
             icon = { Icon(Icons.Default.EmojiEvents, null, tint = VexoraGold) },
             title = { Text("¡SUBISTE AL NIVEL $newLvl!", color = VexoraGold) },
-            text = { Text("¡Sigue aprendiendo y jugando para desbloquear nuevas zonas del Mundo Vexora y más recompensas!", color = VexoraTextPrimary) },
+            text = { Text("¡Sigue completando desafíos y academias para obtener más diplomas PDF y recompensas!", color = VexoraTextPrimary) },
             confirmButton = {
                 NeonGameButton(text = "¡Continuar!", onClick = { vexoraViewModel.dismissLevelUp() })
             },

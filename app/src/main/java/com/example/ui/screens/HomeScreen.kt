@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Science
@@ -127,7 +127,6 @@ fun HomeScreen(
     announcements: List<Announcement>,
     isAdmin: Boolean,
     onContinueLearning: () -> Unit,
-    onEnterWorld: () -> Unit,
     onOpenSubject: (String) -> Unit,
     onOpenMissions: () -> Unit,
     onOpenRanking: () -> Unit,
@@ -312,7 +311,7 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("home_version_badge"),
                             ) {
                                 Text(
-                                    text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • 620,000 lecciones",
+                                    text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Ultra Pro • 620,000 lecciones",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = VexoraCyan,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -333,13 +332,13 @@ fun HomeScreen(
                                     onClick = onContinueLearning,
                                 )
                                 NeonGameButton(
-                                    text = "Entrar al\nMundo",
-                                    icon = Icons.Default.Public,
+                                    text = "Arena de\nCódigo",
+                                    icon = Icons.Default.Code,
                                     startColor = VexoraViolet,
                                     endColor = VexoraPurple,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "enter_world_button",
-                                    onClick = onEnterWorld,
+                                    testTag = "home_codelab_hero_button",
+                                    onClick = onOpenCodeLab,
                                 )
                             }
                         }
@@ -371,6 +370,110 @@ fun HomeScreen(
                         color = VexoraGold,
                         modifier = Modifier.weight(1f).clickable(onClick = onOpenMissions),
                     )
+                }
+            }
+
+            // 2.7 Smart Resume Card ("Tu próximo desafío")
+            item {
+                val nextSubject = remember(profile.completedLessonIds) {
+                    AcademyContent.subjects.firstOrNull { subj ->
+                        val ls = AcademyContent.lessonsForSubject(subj.id)
+                        ls.any { it.id !in profile.completedLessonIds }
+                    } ?: AcademyContent.subjects.first()
+                }
+                val subjLessons = remember(nextSubject.id) { AcademyContent.lessonsForSubject(nextSubject.id) }
+                val subjDone = remember(subjLessons, profile.completedLessonIds) {
+                    subjLessons.count { it.id in profile.completedLessonIds }
+                }
+                val subjRatio = if (subjLessons.isEmpty()) 0f else subjDone.toFloat() / subjLessons.size.toFloat()
+                val subjPct = (subjRatio * 100).toInt()
+
+                GlassCard(
+                    glowColor = nextSubject.color,
+                    cornerRadius = 22.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("home_smart_resume_card"),
+                    onClick = { onOpenSubject(nextSubject.id) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(Brush.linearGradient(listOf(nextSubject.color, nextSubject.accentColor))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = subjectIcon(nextSubject.iconKey),
+                                contentDescription = nextSubject.name,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "TU PRÓXIMO DESAFÍO",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = nextSubject.accentColor,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = nextSubject.color.copy(alpha = 0.22f),
+                                ) {
+                                    Text(
+                                        text = "$subjPct%",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = VexoraTextPrimary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = nextSubject.name,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = VexoraTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            XpProgressBar(
+                                progress = subjRatio,
+                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                                startColor = nextSubject.color,
+                                endColor = nextSubject.accentColor,
+                            )
+                            Text(
+                                text = "Hoy: ${studyState.todayFocusMinutes}/${studyState.dailyGoalMinutes} min • $subjDone/${subjLessons.size} lecc.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = nextSubject.color.copy(alpha = 0.24f),
+                            border = BorderStroke(1.dp, nextSubject.accentColor.copy(alpha = 0.65f)),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Continuar ${nextSubject.name}",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1249,12 +1352,15 @@ private fun HomeQuickStatPill(
 ) {
     Surface(
         modifier = modifier.minimumInteractiveComponentSize(),
-        shape = RoundedCornerShape(14.dp),
-        color = color.copy(alpha = 0.13f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(16.dp),
+        color = color.copy(alpha = 0.14f),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.65f), color.copy(alpha = 0.22f))),
+        ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -1300,7 +1406,8 @@ private fun ProToolTile(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(accent.copy(alpha = 0.22f)),
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.32f), accent.copy(alpha = 0.14f))))
+                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(22.dp))
@@ -1321,6 +1428,12 @@ private fun ProToolTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = accent.copy(alpha = 0.72f),
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }

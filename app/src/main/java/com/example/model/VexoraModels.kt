@@ -287,18 +287,6 @@ data class ShopItem(
     val symbol: String,
 )
 
-data class WorldZone(
-    val subjectId: String,
-    val name: String,
-    val buildingName: String,
-    val npcName: String,
-    val npcGreeting: String,
-    val unlockLevel: Int,
-    val xFraction: Float,
-    val yFraction: Float,
-    val color: Color,
-)
-
 data class AiChatMessage(
     val id: String,
     val fromUser: Boolean,

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.TrendingUp
@@ -109,6 +110,13 @@ fun subjectIcon(iconKey: String): ImageVector = when (iconKey) {
     else -> Icons.Default.AutoAwesome
 }
 
+private val STAR_COORDS = listOf(
+    0.06f to 0.06f, 0.21f to 0.11f, 0.39f to 0.04f, 0.61f to 0.08f, 0.88f to 0.05f,
+    0.14f to 0.26f, 0.74f to 0.22f, 0.93f to 0.40f, 0.05f to 0.52f, 0.32f to 0.60f,
+    0.82f to 0.69f, 0.18f to 0.82f, 0.56f to 0.88f, 0.92f to 0.90f, 0.47f to 0.17f,
+    0.68f to 0.48f, 0.28f to 0.42f, 0.79f to 0.86f, 0.52f to 0.33f, 0.11f to 0.71f,
+)
+
 @Composable
 fun VexoraBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val transition = rememberInfiniteTransition(label = "bg_pulse")
@@ -128,10 +136,23 @@ fun VexoraBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Uni
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // Subtle luxury orbital telemetry grid
+            val gridStep = 56.dp.toPx()
+            val gridColor = VexoraCyan.copy(alpha = 0.032f)
+            var gx = gridStep
+            while (gx < size.width) {
+                drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 0.7.dp.toPx())
+                gx += gridStep
+            }
+            var gy = gridStep
+            while (gy < size.height) {
+                drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 0.7.dp.toPx())
+                gy += gridStep
+            }
             // Layered atmospheric nebula glows
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(VexoraElectricBlue.copy(alpha = 0.24f + pulse * 0.08f), Color.Transparent),
+                    colors = listOf(VexoraElectricBlue.copy(alpha = 0.26f + pulse * 0.08f), Color.Transparent),
                     center = Offset(size.width * 0.14f, size.height * 0.10f),
                     radius = size.maxDimension * 0.48f,
                 ),
@@ -149,7 +170,7 @@ fun VexoraBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Uni
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(VexoraCyan.copy(alpha = 0.12f + pulse * 0.05f), Color.Transparent),
+                    colors = listOf(VexoraCyan.copy(alpha = 0.14f + pulse * 0.05f), Color.Transparent),
                     center = Offset(size.width * 0.50f, size.height * 0.92f),
                     radius = size.maxDimension * 0.36f,
                 ),
@@ -157,22 +178,26 @@ fun VexoraBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Uni
                 center = Offset(size.width * 0.50f, size.height * 0.92f),
             )
             // Twinkling cosmos starfield
-            val starCoords = listOf(
-                0.06f to 0.06f, 0.21f to 0.11f, 0.39f to 0.04f, 0.61f to 0.08f, 0.88f to 0.05f,
-                0.14f to 0.26f, 0.74f to 0.22f, 0.93f to 0.40f, 0.05f to 0.52f, 0.32f to 0.60f,
-                0.82f to 0.69f, 0.18f to 0.82f, 0.56f to 0.88f, 0.92f to 0.90f, 0.47f to 0.17f,
-                0.68f to 0.48f, 0.28f to 0.42f, 0.79f to 0.86f,
-            )
-            starCoords.forEachIndexed { idx, (fx, fy) ->
-                val alpha = 0.22f + 0.58f * ((sin(pulse * 2 * PI + idx * 0.9) + 1.0) / 2.0).toFloat()
+            STAR_COORDS.forEachIndexed { idx, (fx, fy) ->
+                val alpha = 0.20f + 0.60f * ((sin(pulse * 2 * PI + idx * 0.9) + 1.0) / 2.0).toFloat()
+                val radius = if (idx % 4 == 0) 2.2.dp.toPx() else 1.2.dp.toPx()
+                val starCenter = Offset(size.width * fx, size.height * fy)
+                val starColor = when (idx % 3) {
+                    0 -> VexoraCyan
+                    1 -> VexoraGoldLight
+                    else -> Color.White
+                }
+                if (idx % 4 == 0) {
+                    drawCircle(
+                        color = starColor.copy(alpha = alpha * 0.22f),
+                        radius = radius * 3f,
+                        center = starCenter,
+                    )
+                }
                 drawCircle(
-                    color = when (idx % 3) {
-                        0 -> VexoraCyan.copy(alpha = alpha)
-                        1 -> VexoraGoldLight.copy(alpha = alpha * 0.85f)
-                        else -> Color.White.copy(alpha = alpha)
-                    },
-                    radius = if (idx % 4 == 0) 2.2.dp.toPx() else 1.2.dp.toPx(),
-                    center = Offset(size.width * fx, size.height * fy),
+                    color = starColor.copy(alpha = if (idx % 3 == 1) alpha * 0.85f else alpha),
+                    radius = radius,
+                    center = starCenter,
                 )
             }
         }
@@ -189,25 +214,44 @@ fun GlassCard(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (onClick != null && pressed) 0.98f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "glass_scale",
+    )
     val borderBrush = Brush.linearGradient(
         colors = listOf(
-            glowColor.copy(alpha = 0.92f),
-            Color.White.copy(alpha = 0.28f),
+            glowColor.copy(alpha = 0.95f),
+            Color.White.copy(alpha = 0.34f),
             VexoraBorder.copy(alpha = 0.65f),
-            glowColor.copy(alpha = 0.52f),
+            glowColor.copy(alpha = 0.58f),
         )
     )
     Surface(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .shadow(
-                elevation = 8.dp,
+                elevation = if (pressed) 4.dp else 10.dp,
                 shape = shape,
-                ambientColor = glowColor.copy(alpha = 0.35f),
-                spotColor = glowColor.copy(alpha = 0.45f),
+                ambientColor = glowColor.copy(alpha = 0.38f),
+                spotColor = glowColor.copy(alpha = 0.48f),
             )
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .border(1.4.dp, borderBrush, shape),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(color = glowColor.copy(alpha = 0.30f)),
+                        onClick = onClick,
+                    )
+                } else Modifier
+            )
+            .border(1.3.dp, borderBrush, shape),
         shape = shape,
         color = VexoraSurfaceGlass,
         tonalElevation = 6.dp,
@@ -216,13 +260,25 @@ fun GlassCard(
             modifier = Modifier.background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        glowColor.copy(alpha = 0.10f),
+                        glowColor.copy(alpha = 0.12f),
                         Color.Transparent,
-                        VexoraVoid.copy(alpha = 0.22f),
+                        VexoraVoid.copy(alpha = 0.28f),
                     )
                 )
             )
         ) {
+            // Precision top specular edge highlight
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(0.86f)
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.42f), Color.Transparent)
+                        )
+                    )
+            )
             content()
         }
     }
@@ -435,11 +491,10 @@ fun AvatarBadge(
     frameId: String = "frame_default",
     petId: String = "pet_none",
     size: Dp = 56.dp,
-    useHeroPortrait: Boolean = true,
+    useHeroPortrait: Boolean = false,
 ) {
-    val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_student) else null
     val (bgStart, bgEnd, glyph) = when (avatarId) {
-        "cyber_mage" -> Triple(VexoraPurple, VexoraViolet, "M")
+        "cyber_mage" -> Triple(VexoraPurple, VexoraViolet, "Q")
         "pixel_knight" -> Triple(VexoraGold, VexoraOrange, "K")
         "astro_scout" -> Triple(VexoraEmerald, VexoraCyan, "E")
         else -> Triple(VexoraElectricBlue, VexoraCyan, "V")
@@ -452,31 +507,42 @@ fun AvatarBadge(
         else -> Brush.linearGradient(listOf(VexoraCyan, VexoraElectricBlue, VexoraPurple))
     }
 
-    val show3dPortrait = useHeroPortrait && (avatarId.isBlank() || avatarId == "default" || avatarId == "vexora_hero")
-
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(6.dp, CircleShape, ambientColor = VexoraCyan, spotColor = VexoraPurple)
+                .shadow(8.dp, CircleShape, ambientColor = bgStart, spotColor = VexoraPurple)
                 .clip(CircleShape)
                 .background(Brush.linearGradient(listOf(bgStart, bgEnd)))
                 .border(2.8.dp, frameBrush, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (show3dPortrait) {
-                AsyncImage(
-                    model = R.drawable.img_hero_student,
-                    contentDescription = "Avatar del estudiante",
-                    placeholder = previewPainter,
-                    error = previewPainter,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 3.dp)
+                    .fillMaxWidth(0.66f)
+                    .height((size.value * 0.24f).dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)
+                        )
+                    ),
+            )
+            if (useHeroPortrait && (avatarId.isBlank() || avatarId == "default" || avatarId == "vexora_hero")) {
+                Icon(
+                    imageVector = Icons.Default.School,
+                    contentDescription = "Avatar de estudiante",
+                    tint = Color.White,
+                    modifier = Modifier.size((size.value * 0.5f).dp),
                 )
             } else {
                 Text(
                     text = glyph,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Black,
+                    ),
                     color = Color.White,
                 )
             }
@@ -509,16 +575,40 @@ fun RadialLevelRing(
     modifier: Modifier = Modifier,
     size: Dp = 88.dp,
 ) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650),
+        label = "level_ring_progress",
+    )
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = 9.dp.toPx()
             val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
             val topLeft = Offset(stroke / 2f, stroke / 2f)
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
             // Soft inner aura
             drawCircle(
-                brush = Brush.radialGradient(listOf(VexoraCyan.copy(alpha = 0.22f), Color.Transparent)),
-                radius = this.size.minDimension * 0.45f,
+                brush = Brush.radialGradient(listOf(VexoraCyan.copy(alpha = 0.26f), Color.Transparent)),
+                radius = this.size.minDimension * 0.48f,
+                center = center,
             )
+            // Delicate 12-tick orbital gauge marks
+            val outerR = this.size.minDimension / 2f - 1.dp.toPx()
+            val innerR = outerR - 3.dp.toPx()
+            for (i in 0 until 12) {
+                val angle = (i * 30.0 - 90.0) * PI / 180.0
+                val sx = center.x + (kotlin.math.cos(angle) * innerR).toFloat()
+                val sy = center.y + (sin(angle) * innerR).toFloat()
+                val ex = center.x + (kotlin.math.cos(angle) * outerR).toFloat()
+                val ey = center.y + (sin(angle) * outerR).toFloat()
+                drawLine(
+                    color = VexoraCyan.copy(alpha = 0.30f),
+                    start = Offset(sx, sy),
+                    end = Offset(ex, ey),
+                    strokeWidth = 1.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
             drawArc(
                 color = VexoraBorder.copy(alpha = 0.55f),
                 startAngle = -90f,
@@ -531,7 +621,7 @@ fun RadialLevelRing(
             drawArc(
                 brush = Brush.sweepGradient(listOf(VexoraCyan, VexoraElectricBlue, VexoraPurple, VexoraGold, VexoraCyan)),
                 startAngle = -90f,
-                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                sweepAngle = 360f * animatedProgress,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
@@ -672,26 +762,40 @@ fun VexoraSectionHeader(
 
 @Composable
 fun XpProgressBar(progress: Float, modifier: Modifier = Modifier, startColor: Color = VexoraEmerald, endColor: Color = VexoraCyan) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 520),
+        label = "xp_bar_fill",
+    )
     Box(
         modifier = modifier
             .height(10.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF101E44))
-            .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)),
+            .background(Color(0xFF0E1B3E))
+            .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50)),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .height(10.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Brush.horizontalGradient(listOf(startColor, endColor))),
-        ) {
+        if (animated > 0.01f) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .background(Color.White.copy(alpha = 0.25f)),
-            )
+                    .fillMaxWidth(animated)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(startColor, endColor))),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(Color.White.copy(alpha = 0.28f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.65f)),
+                )
+            }
         }
     }
 }

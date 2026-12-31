@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -238,19 +240,34 @@ fun VexoraAiScreen(
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = (if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor).copy(alpha = 0.2f),
+                                    color = (if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor).copy(alpha = 0.22f),
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        (if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor).copy(alpha = 0.5f),
+                                    ),
                                 ) {
-                                    Text(
-                                        text = when {
-                                            voiceInput.isListening -> "Escuchando"
-                                            speakingMsgId != null -> "Hablando"
-                                            isStreaming -> "Escribiendo"
-                                            else -> speaker.preset.label
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor,
+                                    Row(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    )
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor),
+                                        )
+                                        Text(
+                                            text = when {
+                                                voiceInput.isListening -> "Escuchando"
+                                                speakingMsgId != null -> "Hablando"
+                                                isStreaming -> "Escribiendo"
+                                                else -> speaker.preset.label
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor,
+                                        )
+                                    }
                                 }
                             }
                             Row(

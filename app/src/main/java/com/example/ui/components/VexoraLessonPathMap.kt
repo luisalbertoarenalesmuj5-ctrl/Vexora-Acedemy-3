@@ -294,7 +294,7 @@ fun VexoraLessonPathMap(
                                             letterSpacing = 0.6.sp,
                                         ),
                                         color = VexoraVoid,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                                     )
                                 }
                             } else {
@@ -331,15 +331,22 @@ fun VexoraLessonPathMap(
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    // Top glossy highlight crescent
+                                    // Top glossy 3D crystal specular highlight crescent
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
-                                            .padding(top = 5.dp)
-                                            .width(30.dp)
-                                            .height(10.dp)
+                                            .padding(top = 4.dp)
+                                            .width(34.dp)
+                                            .height(11.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(Color.White.copy(alpha = if (isLocked) 0.06f else 0.28f)),
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = if (isLocked) 0.08f else 0.42f),
+                                                        Color.Transparent,
+                                                    )
+                                                )
+                                            ),
                                     )
                                     when {
                                         isLocked -> Icon(Icons.Default.Lock, "Bloqueada", tint = VexoraTextMuted, modifier = Modifier.size(26.dp))

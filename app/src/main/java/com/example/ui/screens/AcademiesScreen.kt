@@ -2,7 +2,9 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -155,12 +157,40 @@ fun AcademiesHubScreen(
                         )
                     }
                     GlassCard(glowColor = VexoraCyan) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Progreso global", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
-                                Text("$doneTotal/$totalLessons lecciones • ${AcademyContent.questions.size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraGold)
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val globalPct = (overallProgress * 100).toInt()
+                            val diplomasUnlocked = AcademyContent.subjects.count { subj ->
+                                val ls = AcademyContent.lessonsForSubject(subj.id)
+                                ls.isNotEmpty() && ls.all { it.id in profile.completedLessonIds }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Progreso global • $globalPct%", style = MaterialTheme.typography.labelLarge, color = VexoraCyan)
+                                Text("$doneTotal/$totalLessons lecc. • ${AcademyContent.questions.size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraGold)
                             }
                             XpProgressBar(overallProgress, Modifier.fillMaxWidth(), VexoraCyan, VexoraEmerald)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = VexoraGold, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "Diplomas PDF: $diplomasUnlocked/${AcademyContent.subjects.size} academias",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = VexoraGold,
+                                    )
+                                }
+                                Text(
+                                    text = "+ Code Lab y Exámenes ≥80%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VexoraTextSecondary,
+                                )
+                            }
                         }
                     }
                 }
@@ -239,6 +269,17 @@ fun AcademiesHubScreen(
                 val lessons = AcademyContent.lessonsForSubject(subject.id)
                 val completed = lessons.count { it.id in profile.completedLessonIds }
                 val progress = if (lessons.isEmpty()) 0f else completed.toFloat() / lessons.size.toFloat()
+                val pct = (progress * 100).toInt()
+                val statusLabel = when {
+                    lessons.isNotEmpty() && completed == lessons.size -> "Diploma PDF ✓"
+                    completed > 0 -> "$pct% en curso"
+                    else -> "Nueva"
+                }
+                val statusColor = when {
+                    lessons.isNotEmpty() && completed == lessons.size -> VexoraEmerald
+                    completed > 0 -> subject.accentColor
+                    else -> VexoraCyan
+                }
                 GlassCard(
                     glowColor = subject.color,
                     modifier = Modifier.fillMaxWidth().testTag("list_academy_${subject.id}"),
@@ -249,19 +290,49 @@ fun AcademiesHubScreen(
                             modifier = Modifier
                                 .size(58.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Brush.linearGradient(listOf(subject.color, subject.accentColor))),
+                                .background(Brush.linearGradient(listOf(subject.color, subject.accentColor)))
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(subjectIcon(subject.iconKey), subject.name, tint = Color.White, modifier = Modifier.size(30.dp))
                         }
                         Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(subject.name, style = MaterialTheme.typography.titleMedium, color = VexoraTextPrimary)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = subject.name,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = VexoraTextPrimary,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = statusColor.copy(alpha = 0.20f),
+                                    border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.55f)),
+                                ) {
+                                    Text(
+                                        text = statusLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = statusColor,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
                             Text(subject.description, style = MaterialTheme.typography.bodySmall, color = VexoraTextSecondary, maxLines = 2)
-                            Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 XpProgressBar(progress, Modifier.weight(1f), subject.color, subject.accentColor)
-                                Text("$completed/${lessons.size} + 20,000 lecc. • ${AcademyContent.questionsForSubject(subject.id).size} preg.", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                                Text(
+                                    text = "$completed/${lessons.size} • Solo +20k lecc.",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = VexoraCyan,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -353,12 +424,43 @@ fun SubjectDetailScreen(
                             }
                         }
                         if (certificateUnlocked) {
-                            Surface(color = VexoraGold.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp)) {
-                                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.WorkspacePremium, "Certificado desbloqueado", tint = VexoraGold)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("¡Academia completada! Revisa tu certificado digital en Perfil.", style = MaterialTheme.typography.labelMedium, color = VexoraGold)
+                            var showSubjectDiploma by remember { mutableStateOf(false) }
+                            val subjectCert = remember(profile.displayName, subject.id, subject.name, profile.xp) {
+                                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                                com.example.model.Certificate(
+                                    id = "cert_${subject.id}",
+                                    certificateCode = "VX-${subject.id.take(4).uppercase(java.util.Locale.US)}-${profile.userId.take(4).uppercase(java.util.Locale.US)}",
+                                    studentName = profile.displayName.ifBlank { "Estudiante" },
+                                    subjectId = subject.id,
+                                    subjectName = subject.name,
+                                    levelReached = com.example.model.LevelCalculator.levelFromXp(profile.xp.toInt()).toLong(),
+                                    completedDate = today,
+                                )
+                            }
+                            Surface(
+                                color = VexoraGold.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, VexoraGold.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().clickable { showSubjectDiploma = true },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(Icons.Default.WorkspacePremium, "Diploma PDF desbloqueado", tint = VexoraGold)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("¡Academia completada!", style = MaterialTheme.typography.labelLarge, color = VexoraGold)
+                                        Text("Toca para ver, guardar o compartir tu Diploma PDF.", style = MaterialTheme.typography.labelSmall, color = VexoraTextPrimary)
+                                    }
+                                    Text("PDF »", style = MaterialTheme.typography.labelMedium, color = VexoraCyan)
                                 }
+                            }
+                            if (showSubjectDiploma) {
+                                com.example.ui.components.DiplomaPreviewDialog(
+                                    cert = subjectCert,
+                                    onDismiss = { showSubjectDiploma = false },
+                                )
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

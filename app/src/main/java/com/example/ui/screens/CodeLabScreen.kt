@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terminal
@@ -120,6 +121,61 @@ fun CodeLabScreen(
                     startColor = VexoraElectricBlue,
                     endColor = VexoraEmerald,
                 )
+            }
+
+            if (AcademyContent.codeChallenges.isNotEmpty() && doneCodeCount >= AcademyContent.codeChallenges.size) {
+                item {
+                    var showCodeDiploma by remember { mutableStateOf(false) }
+                    val codeCert = remember(profile.displayName, profile.userId, profile.xp) {
+                        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                        com.example.model.Certificate(
+                            id = "cert_codelab",
+                            certificateCode = "VX-CODE-${profile.userId.take(4).uppercase(java.util.Locale.US)}",
+                            studentName = profile.displayName.ifBlank { "Estudiante" },
+                            subjectId = "codelab",
+                            subjectName = "Desafíos de Programación (Code Lab)",
+                            levelReached = com.example.model.LevelCalculator.levelFromXp(profile.xp.toInt()).toLong(),
+                            completedDate = today,
+                        )
+                    }
+                    GlassCard(
+                        glowColor = VexoraGold,
+                        modifier = Modifier.fillMaxWidth().testTag("codelab_diploma_banner"),
+                        onClick = { showCodeDiploma = true },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EmojiEvents,
+                                contentDescription = "Diploma de Programación",
+                                tint = VexoraGold,
+                                modifier = Modifier.size(34.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "¡Todos los Desafíos de Código superados!",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = VexoraGold,
+                                )
+                                Text(
+                                    text = "Toca aquí para ver, guardar o compartir tu Diploma PDF.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VexoraTextSecondary,
+                                )
+                            }
+                            Text("PDF »", style = MaterialTheme.typography.labelMedium, color = VexoraCyan)
+                        }
+                    }
+                    if (showCodeDiploma) {
+                        com.example.ui.components.DiplomaPreviewDialog(
+                            cert = codeCert,
+                            onDismiss = { showCodeDiploma = false },
+                        )
+                    }
+                }
             }
 
             // Challenge selector
