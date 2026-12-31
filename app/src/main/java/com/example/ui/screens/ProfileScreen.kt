@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.core.MaestroSpeed
 import com.example.core.MaestroVoicePreset
 import com.example.core.VexoraHeartsManager
@@ -706,6 +707,16 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             testTag = "sign_out_button",
                             onClick = onSignOut,
+                        )
+                        Text(
+                            text = "Vexora Academy v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Mapa Orbital • 620,000 lecciones",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VexoraTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .testTag("profile_version_label"),
                         )
                     }
                 }

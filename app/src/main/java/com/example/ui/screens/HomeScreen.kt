@@ -81,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.core.VexoraVoicePrefs
 import com.example.core.rememberStudyToolsState
 import com.example.core.rememberVexoraHearts
@@ -302,7 +303,20 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             VexoraLogoBadge(showTagline = true, crestSize = 54.dp)
-                            Spacer(Modifier.height(18.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = VexoraCyan.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, VexoraCyan.copy(alpha = 0.55f)),
+                                modifier = Modifier.testTag("home_version_badge"),
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • 620,000 lecciones",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VexoraCyan,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
