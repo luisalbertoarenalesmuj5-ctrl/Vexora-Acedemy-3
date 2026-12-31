@@ -1143,7 +1143,7 @@ fun HomeScreen(
                                 Icon(Icons.Default.CardGiftcard, "Recompensa diaria", tint = Color.White, modifier = Modifier.size(32.dp))
                             }
                             Text(
-                                text = if (dailyClaimed) "¡Reclamado hoy!" else "¡Recompensa diaria!",
+                                text = if (dailyClaimed) "¡Reclamado hoy!" else "Monedas y gemas (XP en desafíos)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                                 textAlign = TextAlign.Center,

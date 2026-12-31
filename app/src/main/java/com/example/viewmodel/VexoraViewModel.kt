@@ -191,20 +191,23 @@ class VexoraViewModel(
         val updates = mutableMapOf<String, Any>(
             "coins" to (profile.coins + rewardCoins),
             "gems" to (profile.gems + rewardGems),
-            "xp" to (profile.xp + 120L),
-            "weeklyXp" to (profile.weeklyXp + 120L),
             "streakDays" to bonusStreak,
             "lastStudyDate" to today,
             "lastDailyClaimDate" to today,
         )
         soundManager.playCoin()
-        updateWithLevelCheck(profile, updates, "¡+$rewardCoins monedas, +$rewardGems gemas y +120 XP reclamados!")
+        updateWithLevelCheck(profile, updates, "¡+$rewardCoins monedas y +$rewardGems gemas! El XP solo se gana superando desafíos.")
     }
 
     fun earnPracticeReward(xp: Int, coins: Int, message: String) {
         val profile = currentProfile() ?: return
-        val safeXp = xp.coerceIn(1, 150).toLong()
-        val safeCoins = coins.coerceIn(1, 100).toLong()
+        val safeXp = xp.coerceIn(0, 150).toLong()
+        val safeCoins = coins.coerceIn(0, 100).toLong()
+        if (safeXp == 0L && safeCoins == 0L) {
+            soundManager.playError()
+            _toastMessage.value = message
+            return
+        }
         val updates = mutableMapOf<String, Any>(
             "xp" to (profile.xp + safeXp),
             "weeklyXp" to (profile.weeklyXp + safeXp),

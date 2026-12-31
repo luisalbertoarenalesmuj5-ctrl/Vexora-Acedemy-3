@@ -293,10 +293,7 @@ fun HabitsScreen(
                         habit = habit,
                         todayKey = todayKey,
                         onToggle = {
-                            val earned = VexoraStudyToolsManager.toggleHabitToday(context, habit.id)
-                            if (earned) {
-                                onEarnReward(15, 10, "¡Hábito completado: ${habit.title}! +15 XP • +10 monedas")
-                            }
+                            VexoraStudyToolsManager.toggleHabitToday(context, habit.id)
                         },
                         onDelete = { VexoraStudyToolsManager.deleteHabit(context, habit.id) },
                     )

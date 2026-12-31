@@ -67,9 +67,11 @@ import com.example.core.rememberVexoraSpeaker
 import com.example.data.AcademyContent
 import com.example.data.MassiveCurriculumEngine
 import com.example.data.MassiveLesson
+import com.example.data.MassiveLessonChallengeBank
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LessonNodeVisualState
 import com.example.ui.components.LessonPathNode
+import com.example.ui.components.MassiveLessonChallengeView
 import com.example.ui.components.NeonGameButton
 import com.example.ui.components.VexoraLessonPathMap
 import com.example.ui.components.XpProgressBar
@@ -100,6 +102,9 @@ fun MassiveLessonsScreen(
     DisposableEffect(Unit) { onDispose { speaker.stop() } }
 
     val allTracks = remember { MassiveCurriculumEngine.allTracks() }
+    val isLockedToSingleTrack = remember(initialSubjectId) {
+        initialSubjectId != "all" && allTracks.any { it.id == initialSubjectId }
+    }
     val initialTrack = remember(initialSubjectId) {
         if (initialSubjectId == "all" || allTracks.none { it.id == initialSubjectId }) allTracks.first()
         else allTracks.first { it.id == initialSubjectId }
@@ -111,16 +116,19 @@ fun MassiveLessonsScreen(
     var currentPage by remember { mutableIntStateOf(0) }
     var jumpInput by remember { mutableStateOf("") }
     var openedLesson by remember { mutableStateOf<MassiveLesson?>(null) }
+    var playingChallengeFor by remember { mutableStateOf<MassiveLesson?>(null) }
     var savedNoteFeedback by remember { mutableStateOf(false) }
     var lockedFeedback by remember { mutableStateOf<String?>(null) }
     var showMapMode by remember { mutableStateOf(true) }
 
     BackHandler {
-        if (openedLesson != null) {
-            openedLesson = null
-            savedNoteFeedback = false
-        } else {
-            onBack()
+        when {
+            playingChallengeFor != null -> playingChallengeFor = null
+            openedLesson != null -> {
+                openedLesson = null
+                savedNoteFeedback = false
+            }
+            else -> onBack()
         }
     }
 
@@ -138,9 +146,62 @@ fun MassiveLessonsScreen(
         )
     }
 
+    if (playingChallengeFor != null) {
+        val lesson = playingChallengeFor!!
+        val questions = remember(lesson.uniqueKey, subject.id) {
+            MassiveLessonChallengeBank.challengeFor(lesson, subject)
+        }
+        val prevBest = studyState.lessonBestScores[lesson.uniqueKey] ?: 0
+        val alreadyDone = lesson.number in doneSet
+        MassiveLessonChallengeView(
+            lesson = lesson,
+            track = subject,
+            questions = questions,
+            onBackToLesson = { playingChallengeFor = null },
+            onChallengeFinished = { correct, total ->
+                val passed = correct >= MassiveLessonChallengeBank.MIN_PASS_CORRECT
+                if (!passed) {
+                    // Strictly zero free XP and lesson stays locked
+                    onEarnReward(0, 0, "Lograste $correct/$total. Necesitas al menos 2/3 para ganar XP y desbloquear.")
+                } else {
+                    val isPerfect = correct >= total
+                    val wasPerfect = prevBest >= 3
+                    VexoraStudyToolsManager.markMassiveLessonDone(context, lesson.subjectId, lesson.number)
+                    VexoraStudyToolsManager.recordLessonBestScore(context, lesson.uniqueKey, correct)
+                    val fullXp = lesson.xpReward
+                    val fullCoins = lesson.coinsReward
+                    val xpEarned = when {
+                        isPerfect && !alreadyDone -> fullXp
+                        !isPerfect && !alreadyDone -> (fullXp * 0.75).toInt().coerceAtLeast(8)
+                        isPerfect && !wasPerfect -> (fullXp * 0.35).toInt().coerceAtLeast(5)
+                        else -> (fullXp * 0.25).toInt().coerceAtLeast(4)
+                    }
+                    val coinsEarned = when {
+                        isPerfect && !alreadyDone -> fullCoins
+                        !isPerfect && !alreadyDone -> (fullCoins * 0.75).toInt().coerceAtLeast(4)
+                        isPerfect && !wasPerfect -> (fullCoins * 0.35).toInt().coerceAtLeast(3)
+                        else -> (fullCoins * 0.25).toInt().coerceAtLeast(2)
+                    }
+                    val label = if (isPerfect) "3/3 Verde" else "2/3 Amarillo"
+                    onEarnReward(xpEarned, coinsEarned, "¡Desafío superado ($label) en ${subject.name} #${lesson.number}! +$xpEarned XP")
+                }
+            },
+            onContinueToNext = if (lesson.number < MassiveCurriculumEngine.LESSONS_PER_ACADEMY) {
+                {
+                    playingChallengeFor = null
+                    savedNoteFeedback = false
+                    openedLesson = MassiveCurriculumEngine.lessonAt(activeSubjectId, lesson.number + 1)
+                }
+            } else null,
+        )
+        return
+    }
+
     if (openedLesson != null) {
         val lesson = openedLesson!!
         val isDone = lesson.number in doneSet
+        val bestScore = studyState.lessonBestScores[lesson.uniqueKey] ?: 0
+        val isPerfect = bestScore >= 3
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = 860.dp).fillMaxWidth(),
@@ -237,21 +298,26 @@ fun MassiveLessonsScreen(
                 }
 
                 item {
+                    val btnLabel = when {
+                        isPerfect -> "Rejugar Desafío (3/3 Verde ✓)"
+                        isDone -> "Subir a 3/3 Verde (Ahora: 2/3 Amarillo)"
+                        else -> "Iniciar Desafío (3 preg. • +${lesson.xpReward} XP)"
+                    }
                     NeonGameButton(
-                        text = if (isDone) "Lección Completada ✓" else "Completar Lección (+${lesson.xpReward} XP)",
-                        icon = Icons.Default.CheckCircle,
-                        enabled = !isDone,
-                        startColor = VexoraEmerald,
-                        endColor = VexoraCyan,
-                        textColor = VexoraVoid,
+                        text = btnLabel,
+                        icon = if (isPerfect) Icons.Default.CheckCircle else Icons.Default.AutoAwesome,
+                        startColor = if (isPerfect) VexoraEmerald else if (isDone) VexoraGold else subject.color,
+                        endColor = if (isPerfect) VexoraCyan else if (isDone) VexoraAmber else VexoraPurple,
+                        textColor = if (isPerfect || isDone) VexoraVoid else Color.White,
                         modifier = Modifier.fillMaxWidth(),
-                        testTag = "massive_complete_lesson_button",
-                        onClick = {
-                            val earned = VexoraStudyToolsManager.markMassiveLessonDone(context, lesson.subjectId, lesson.number)
-                            if (earned) {
-                                onEarnReward(lesson.xpReward, lesson.coinsReward, "¡Lección #${lesson.number} de ${subject.name} completada! +${lesson.xpReward} XP")
-                            }
-                        },
+                        testTag = "massive_start_challenge_button",
+                        onClick = { playingChallengeFor = lesson },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "El XP y el desbloqueo de la siguiente lección solo se obtienen superando el desafío de ${subject.name} (mín. 2/3).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VexoraTextSecondary,
                     )
                 }
 
@@ -310,72 +376,86 @@ fun MassiveLessonsScreen(
                     }
                     Spacer(Modifier.width(4.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Biblioteca 620,000 Lecciones", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = VexoraTextPrimary)
-                        Text("31 opciones × 20,000 • Mapa Orbital Vexora • Hechas: ${formatNumber(studyState.totalMassiveCompleted.toLong())}", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                        Text(
+                            text = if (isLockedToSingleTrack) "Lecciones de ${subject.name}" else "Biblioteca 620,000 Lecciones",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = VexoraTextPrimary,
+                        )
+                        Text(
+                            text = if (isLockedToSingleTrack) {
+                                "Solo ${subject.name} • 20,000 lecciones • Hechas: ${formatNumber(doneSet.size.toLong())}"
+                            } else {
+                                "31 opciones × 20,000 • Mapa Orbital Vexora • Hechas: ${formatNumber(studyState.totalMassiveCompleted.toLong())}"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isLockedToSingleTrack) subject.color else VexoraCyan,
+                        )
                     }
-                    Icon(Icons.Default.LibraryBooks, null, tint = VexoraGold, modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.LibraryBooks, null, tint = if (isLockedToSingleTrack) subject.color else VexoraGold, modifier = Modifier.size(28.dp))
                 }
             }
 
-            // Category filter pills (Todas, Academias, Estudio, Ciencia, Vida, Juegos, Exámenes)
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(MassiveCurriculumEngine.categories) { cat ->
-                        val active = cat == selectedCategory
-                        val count = if (cat == "Todas") allTracks.size else allTracks.count { it.category == cat }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (active) VexoraGold.copy(alpha = 0.24f) else VexoraVoid,
-                            border = BorderStroke(1.dp, if (active) VexoraGold else VexoraBorder),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("massive_category_$cat")
-                                .clickable {
-                                    selectedCategory = cat
-                                    val first = MassiveCurriculumEngine.tracksForCategory(cat).firstOrNull()
-                                    if (first != null && MassiveCurriculumEngine.tracksForCategory(cat).none { it.id == activeSubjectId }) {
-                                        activeSubjectId = first.id
-                                        selectedModule = null
-                                        currentPage = 0
-                                    }
-                                },
-                        ) {
-                            Text(
-                                text = "$cat ($count)",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
-                                color = if (active) VexoraGold else VexoraTextSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
+            if (!isLockedToSingleTrack) {
+                // Category filter pills only in global Biblioteca mode ("all")
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(MassiveCurriculumEngine.categories) { cat ->
+                            val active = cat == selectedCategory
+                            val count = if (cat == "Todas") allTracks.size else allTracks.count { it.category == cat }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (active) VexoraGold.copy(alpha = 0.24f) else VexoraVoid,
+                                border = BorderStroke(1.dp, if (active) VexoraGold else VexoraBorder),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("massive_category_$cat")
+                                    .clickable {
+                                        selectedCategory = cat
+                                        val first = MassiveCurriculumEngine.tracksForCategory(cat).firstOrNull()
+                                        if (first != null && MassiveCurriculumEngine.tracksForCategory(cat).none { it.id == activeSubjectId }) {
+                                            activeSubjectId = first.id
+                                            selectedModule = null
+                                            currentPage = 0
+                                        }
+                                    },
+                            ) {
+                                Text(
+                                    text = "$cat ($count)",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+                                    color = if (active) VexoraGold else VexoraTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Track switcher chips (8 academies + 23 Ultra Pro tools = 31 options)
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(visibleTracks, key = { it.id }) { tr ->
-                        val active = tr.id == activeSubjectId
-                        val trDone = studyState.massiveCompletedBySubject[tr.id]?.size ?: 0
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (active) tr.color.copy(alpha = 0.28f) else VexoraSurface,
-                            border = BorderStroke(1.dp, if (active) tr.color else VexoraBorder),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("massive_subject_${tr.id}")
-                                .clickable {
-                                    activeSubjectId = tr.id
-                                    selectedModule = null
-                                    currentPage = 0
-                                },
-                        ) {
-                            Text(
-                                text = if (trDone > 0) "${tr.name} ($trDone)" else "${tr.name} • 20K",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
-                                color = if (active) tr.color else VexoraTextSecondary,
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            )
+                // Track switcher chips only in global Biblioteca mode ("all")
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(visibleTracks, key = { it.id }) { tr ->
+                            val active = tr.id == activeSubjectId
+                            val trDone = studyState.massiveCompletedBySubject[tr.id]?.size ?: 0
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (active) tr.color.copy(alpha = 0.28f) else VexoraSurface,
+                                border = BorderStroke(1.dp, if (active) tr.color else VexoraBorder),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("massive_subject_${tr.id}")
+                                    .clickable {
+                                        activeSubjectId = tr.id
+                                        selectedModule = null
+                                        currentPage = 0
+                                    },
+                            ) {
+                                Text(
+                                    text = if (trDone > 0) "${tr.name} ($trDone)" else "${tr.name} • 20K",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+                                    color = if (active) tr.color else VexoraTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -515,21 +595,32 @@ fun MassiveLessonsScreen(
             if (showMapMode) {
                 item {
                     val nodes = pageLessons.map { ml ->
+                        val best = studyState.lessonBestScores[ml.uniqueKey] ?: 0
                         val done = ml.number in doneSet
+                        val isPerfect = best >= 3
+                        val isYellow = best == 2 || (done && best < 3)
                         val unlocked = ml.number == 1 || (ml.number - 1) in doneSet
                         LessonPathNode(
                             id = ml.uniqueKey,
                             number = ml.number,
                             title = ml.moduleName,
-                            subtitle = if (done) "Completada • +${ml.xpReward} XP"
-                            else if (unlocked) "${ml.formatLabel} • +${ml.xpReward} XP"
-                            else "Completa #${ml.number - 1}",
+                            subtitle = when {
+                                isPerfect -> "3/3 Verde • Superada"
+                                isYellow -> "2/3 Amarillo • Sube a 3/3"
+                                unlocked -> "Desafío mín. 2/3 • +${ml.xpReward} XP"
+                                else -> "Gana la #${ml.number - 1} (mín. 2/3)"
+                            },
                             state = when {
-                                done -> LessonNodeVisualState.PASSED_GREEN
+                                isPerfect -> LessonNodeVisualState.PASSED_GREEN
+                                isYellow -> LessonNodeVisualState.PASSED_YELLOW
                                 unlocked -> LessonNodeVisualState.CURRENT
                                 else -> LessonNodeVisualState.LOCKED
                             },
-                            scoreBadge = if (done) "✓" else null,
+                            scoreBadge = when {
+                                isPerfect -> "3/3"
+                                isYellow -> "2/3"
+                                else -> null
+                            },
                         )
                     }
                     GlassCard(glowColor = subject.color.copy(alpha = 0.55f), cornerRadius = 24.dp) {
@@ -544,7 +635,7 @@ fun MassiveLessonsScreen(
                                     savedNoteFeedback = false
                                     openedLesson = lesson
                                 } else {
-                                    lockedFeedback = "🔒 Completa la lección #${lesson.number - 1} para desbloquear la lección #${lesson.number}."
+                                    lockedFeedback = "🔒 Supera el desafío de la lección #${lesson.number - 1} (mín. 2/3) para desbloquear la #${lesson.number}."
                                 }
                             },
                         )
@@ -553,11 +644,21 @@ fun MassiveLessonsScreen(
             } else {
                 // Current page lessons (25 items -> ultra smooth, sequential candao lock)
                 items(pageLessons, key = { it.uniqueKey }) { lesson ->
+                    val best = studyState.lessonBestScores[lesson.uniqueKey] ?: 0
                     val done = lesson.number in doneSet
+                    val isPerfect = best >= 3
+                    val isYellow = best == 2 || (done && best < 3)
                     val unlocked = lesson.number == 1 || (lesson.number - 1) in doneSet
+                    val statusColor = when {
+                        isPerfect -> VexoraEmerald
+                        isYellow -> VexoraGold
+                        unlocked -> subject.color
+                        else -> VexoraTextMuted
+                    }
                     GlassCard(
                         glowColor = when {
-                            done -> VexoraEmerald
+                            isPerfect -> VexoraEmerald
+                            isYellow -> VexoraGold
                             unlocked -> subject.color.copy(alpha = 0.85f)
                             else -> VexoraBorder
                         },
@@ -568,7 +669,7 @@ fun MassiveLessonsScreen(
                                 savedNoteFeedback = false
                                 openedLesson = lesson
                             } else {
-                                lockedFeedback = "🔒 Completa la lección #${lesson.number - 1} para desbloquear la lección #${lesson.number}."
+                                lockedFeedback = "🔒 Supera el desafío de la lección #${lesson.number - 1} (mín. 2/3) para desbloquear la #${lesson.number}."
                             }
                         },
                     ) {
@@ -579,7 +680,8 @@ fun MassiveLessonsScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         when {
-                                            done -> Brush.linearGradient(listOf(VexoraEmerald.copy(alpha = 0.28f), VexoraEmerald.copy(alpha = 0.14f)))
+                                            isPerfect -> Brush.linearGradient(listOf(VexoraEmerald.copy(alpha = 0.28f), VexoraEmerald.copy(alpha = 0.14f)))
+                                            isYellow -> Brush.linearGradient(listOf(VexoraGold.copy(alpha = 0.28f), VexoraGold.copy(alpha = 0.14f)))
                                             unlocked -> Brush.linearGradient(listOf(subject.color.copy(alpha = 0.35f), VexoraSurface))
                                             else -> Brush.linearGradient(listOf(VexoraBorder.copy(alpha = 0.22f), VexoraSurface))
                                         }
@@ -587,7 +689,7 @@ fun MassiveLessonsScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when {
-                                    done -> Icon(Icons.Default.CheckCircle, "Completada", tint = VexoraEmerald, modifier = Modifier.size(22.dp))
+                                    isPerfect || isYellow -> Icon(Icons.Default.CheckCircle, "Superada", tint = statusColor, modifier = Modifier.size(22.dp))
                                     !unlocked -> Icon(Icons.Default.Lock, "Bloqueada", tint = VexoraTextMuted, modifier = Modifier.size(20.dp))
                                     else -> Text("#${lesson.number}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), color = Color.White, maxLines = 1)
                                 }
@@ -596,17 +698,17 @@ fun MassiveLessonsScreen(
                                 Text(
                                     lesson.title,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = when {
-                                        done -> VexoraEmerald
-                                        unlocked -> VexoraTextPrimary
-                                        else -> VexoraTextMuted
-                                    },
+                                    color = if (isPerfect || isYellow) statusColor else if (unlocked) VexoraTextPrimary else VexoraTextMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    if (unlocked) "${lesson.difficulty} • +${lesson.xpReward} XP • Mód. ${lesson.moduleNumber}"
-                                    else "Bloqueada • Completa la lección #${lesson.number - 1}",
+                                    when {
+                                        isPerfect -> "3/3 Verde • Dominada"
+                                        isYellow -> "2/3 Amarillo • ¡Sube a 3/3!"
+                                        unlocked -> "${lesson.difficulty} • Desafío mín. 2/3 • +${lesson.xpReward} XP"
+                                        else -> "Bloqueada • Supera el desafío #${lesson.number - 1}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (unlocked) VexoraTextSecondary else VexoraTextMuted,
                                 )
@@ -614,7 +716,7 @@ fun MassiveLessonsScreen(
                             Icon(
                                 if (unlocked) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Lock,
                                 if (unlocked) "Abrir lección" else "Bloqueada",
-                                tint = if (unlocked) subject.color else VexoraTextMuted,
+                                tint = if (unlocked) statusColor else VexoraTextMuted,
                                 modifier = Modifier.size(18.dp),
                             )
                         }

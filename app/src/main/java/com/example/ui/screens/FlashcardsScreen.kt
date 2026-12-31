@@ -287,7 +287,7 @@ fun FlashcardsScreen(
                 }
             }
 
-            // Session Reward Banner when earned (never free XP: must dominate 5+ cards)
+            // Active review celebration banner (XP is earned strictly inside challenges)
             if (canClaimSessionReward) {
                 item {
                     GlassCard(glowColor = VexoraGold) {
@@ -296,22 +296,11 @@ fun FlashcardsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(Icons.Default.EmojiEvents, "Bono listo", tint = VexoraGold, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Default.EmojiEvents, "Ronda completada", tint = VexoraGold, modifier = Modifier.size(32.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("¡Ronda de 5 tarjetas completada!", style = MaterialTheme.typography.titleSmall, color = VexoraGold)
-                                Text("Reclama tu premio por repasar activamente.", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                                Text("¡Ronda de 5 tarjetas dominada!", style = MaterialTheme.typography.titleSmall, color = VexoraGold)
+                                Text("Ahora supera un desafío o lección para ganar XP.", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
                             }
-                            NeonGameButton(
-                                text = "+60 XP",
-                                startColor = VexoraGold,
-                                endColor = VexoraEmerald,
-                                textColor = VexoraVoid,
-                                testTag = "flashcards_claim_bonus_button",
-                                onClick = {
-                                    rewardClaimedCount++
-                                    onEarnReward(60, 40, "¡Bono de Flashcards! +60 XP y +40 monedas")
-                                },
-                            )
                         }
                     }
                 }
@@ -636,7 +625,7 @@ fun FlashcardsScreen(
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Anterior", tint = VexoraCyan)
                             }
                             Text(
-                                text = "Sesión actual: ${sessionMasteredIds.size} dominadas (meta 5 = +60 XP)",
+                                text = "Sesión actual: ${sessionMasteredIds.size} dominadas (meta 5 tarjetas)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                                 textAlign = TextAlign.Center,

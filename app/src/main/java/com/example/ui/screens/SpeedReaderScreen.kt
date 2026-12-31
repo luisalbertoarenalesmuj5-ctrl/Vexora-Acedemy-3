@@ -134,10 +134,7 @@ fun SpeedReaderScreen(
             val isBest = VexoraStudyToolsManager.recordReadingWpm(context, wpm)
             if (!finishedRewarded) {
                 finishedRewarded = true
-                val xp = (12 + (wpm / 40)).coerceAtMost(30)
-                val coins = (xp / 2).coerceAtLeast(6)
-                val bestTxt = if (isBest) " ¡Nuevo récord!" else ""
-                onEarnReward(xp, coins, "¡Lectura completada a $wpm PPM!$bestTxt +$xp XP")
+                // Record personal best WPM without free XP
             }
         } else if (wordIndex >= words.lastIndex) {
             isPlaying = false

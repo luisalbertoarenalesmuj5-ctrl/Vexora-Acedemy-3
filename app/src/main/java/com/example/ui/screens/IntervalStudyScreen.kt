@@ -127,9 +127,6 @@ fun IntervalStudyScreen(
                 if (!doneRewarded) {
                     doneRewarded = true
                     VexoraStudyToolsManager.recordIntervalSession(context)
-                    val xp = if (preset.id == "demo") 10 else 25
-                    val coins = if (preset.id == "demo") 5 else 15
-                    onEarnReward(xp, coins, "¡Ciclo ${preset.title} completado! +$xp XP")
                     speaker.speak("int_done", "Excelente. Completaste todas las rondas de estudio.")
                 }
                 break

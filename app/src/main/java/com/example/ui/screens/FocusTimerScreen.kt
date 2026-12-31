@@ -116,12 +116,9 @@ fun FocusTimerScreen(
             isRunning = false
             if (!selectedPreset.isBreak) {
                 VexoraStudyToolsManager.recordFocusSession(context, selectedPreset.minutes)
-                val xp = (selectedPreset.minutes * 2).coerceIn(25, 90)
-                val coins = (selectedPreset.minutes * 1.5).toInt().coerceIn(20, 70)
-                val msg = "¡Sesión de ${selectedPreset.minutes} min completada! +$xp XP y +$coins monedas"
+                val msg = "¡Sesión de ${selectedPreset.minutes} min completada! Lista tu mente para un desafío."
                 completedNotice = msg
                 speaker.speak("focus_done", "¡Excelente trabajo! Completaste ${selectedPreset.minutes} minutos de enfoque en ${subject.name}.")
-                onSessionReward(xp, coins, msg)
             } else {
                 completedNotice = "¡Descanso terminado! Lista tu mente para volver a estudiar."
                 speaker.speak("break_done", "Tu descanso terminó. Volvamos con energía a estudiar.")

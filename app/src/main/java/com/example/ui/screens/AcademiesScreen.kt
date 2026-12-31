@@ -658,12 +658,12 @@ fun SubjectDetailScreen(
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "Biblioteca Ampliada (+20,000 lecciones)",
+                        "Solo ${subject.name} (+20,000 lecciones)",
                         style = MaterialTheme.typography.titleLarge,
                         color = VexoraGold,
                     )
                     Text(
-                        "4 niveles con mapa orbital: Fundamentos Pro, Maestría Aplicada, Élite Profesional y Leyenda Vexora (#1–20,000).",
+                        "Exclusivamente ${subject.name} • 4 niveles en mapa orbital • XP solo con desafío (mín. 2/3).",
                         style = MaterialTheme.typography.labelSmall,
                         color = VexoraTextSecondary,
                     )
@@ -716,8 +716,8 @@ fun SubjectDetailScreen(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(ml.title, style = MaterialTheme.typography.titleSmall, color = if (isPreviewUnlocked) VexoraTextPrimary else VexoraTextSecondary, maxLines = 1)
                             Text(
-                                if (isPreviewUnlocked) "${ml.difficulty} • +${ml.xpReward} XP • Mód. ${ml.moduleNumber}"
-                                else "🔒 Bloqueada • Completa la lección #${num - 1}",
+                                if (isPreviewUnlocked) "${ml.difficulty} • Desafío mín. 2/3 (+${ml.xpReward} XP)"
+                                else "🔒 Bloqueada • Supera el desafío #${num - 1}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                             )

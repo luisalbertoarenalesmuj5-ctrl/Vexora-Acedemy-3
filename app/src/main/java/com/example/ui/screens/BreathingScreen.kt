@@ -165,7 +165,6 @@ fun BreathingScreen(
                         sessionRewarded = true
                         isRunning = false
                         VexoraStudyToolsManager.recordBreathingSession(context)
-                        onEarnReward(20, 12, "¡Sesión de respiración completada! Mente enfocada +20 XP")
                         if (voiceGuide) speaker.speak("breath_done", "Excelente trabajo. Has completado tres ciclos. Tu mente está lista para aprender.")
                         break
                     }
@@ -312,7 +311,7 @@ fun BreathingScreen(
                         }
 
                         Text(
-                            text = if (sessionRewarded) "Completaste tu sesión de enfoque. Puedes repetir cuando quieras." else "Completa $targetCycles ciclos seguidos para ganar +20 XP.",
+                            text = if (sessionRewarded) "Completaste tu sesión de enfoque. Puedes repetir cuando quieras." else "Completa $targetCycles ciclos seguidos para enfocar tu mente.",
                             style = MaterialTheme.typography.bodySmall,
                             color = VexoraTextSecondary,
                             textAlign = TextAlign.Center,
