@@ -699,7 +699,7 @@ object VexoraStudyToolsManager {
     }
 
     /**
-     * Marks a massive curriculum lesson (1..5000) completed offline for this user.
+     * Marks a massive curriculum lesson (1..20000) completed offline for this user.
      * Returns true if newly completed (so XP is granted strictly once per lesson).
      */
     fun markMassiveLessonDone(context: Context, subjectId: String, lessonNumber: Int): Boolean {
@@ -852,8 +852,6 @@ object VexoraStudyToolsManager {
 
 @Composable
 fun rememberStudyToolsState(): StudyToolsState {
-    val context = LocalContext.current
     val state = VexoraStudyToolsManager.state.collectAsStateWithLifecycle()
-    remember(context) { state.value }
     return state.value
 }

@@ -135,7 +135,7 @@ object VexoraHeartsManager {
 @Composable
 fun rememberVexoraHearts(userId: String = ""): HeartsState {
     val context = LocalContext.current
-    remember(context, userId) {
+    LaunchedEffect(context, userId) {
         if (userId.isNotBlank()) {
             VexoraHeartsManager.ensureLoaded(context, userId)
         } else {

@@ -72,8 +72,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.VexoraAbyss
@@ -600,7 +602,7 @@ fun VexoraAiRobotMascot(modifier: Modifier = Modifier, size: Dp = 68.dp) {
     Box(
         modifier = modifier
             .size(size)
-            .offset(y = dy.dp)
+            .offset { IntOffset(0, dy.dp.roundToPx()) }
             .shadow(10.dp, CircleShape, ambientColor = VexoraCyan.copy(alpha = glow), spotColor = VexoraPurple.copy(alpha = glow))
             .clip(CircleShape)
             .background(Color(0xFF0B1536))
@@ -627,10 +629,10 @@ fun VexoraAiRobotMascot(modifier: Modifier = Modifier, size: Dp = 68.dp) {
 @Composable
 fun VexoraSectionHeader(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     badgeText: String? = null,
     badgeColor: Color = VexoraCyan,
-    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -762,8 +764,8 @@ fun VirtualTeacherAvatar(
 @Composable
 fun VoiceWaveVisualizer(
     isActive: Boolean,
-    color: Color = VexoraCyan,
     modifier: Modifier = Modifier,
+    color: Color = VexoraCyan,
 ) {
     val transition = rememberInfiniteTransition(label = "voice_wave")
     val phase by transition.animateFloat(
@@ -846,4 +848,4 @@ fun formatAiMarkdown(raw: String, boldColor: Color, codeColor: Color): androidx.
     }
 }
 
-fun formatNumber(value: Long): String = String.format("%,d", value)
+fun formatNumber(value: Long): String = String.format(Locale.getDefault(), "%,d", value)

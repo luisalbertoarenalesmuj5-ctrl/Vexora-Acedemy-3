@@ -298,7 +298,7 @@ class VexoraSpeakerState(
 @Composable
 fun rememberVexoraSpeaker(): VexoraSpeakerState {
     val context = LocalContext.current
-    remember(context) { VexoraVoicePrefs.ensureLoaded(context) }
+    LaunchedEffect(context) { VexoraVoicePrefs.ensureLoaded(context) }
     val preset by VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val speed by VexoraVoicePrefs.speed.collectAsStateWithLifecycle()
 
@@ -310,11 +310,14 @@ fun rememberVexoraSpeaker(): VexoraSpeakerState {
     var pendingUtterance by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     DisposableEffect(context) {
+        var disposed = false
         var engine: TextToSpeech? = null
         try {
             engine = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val activeEngine = engine ?: return@TextToSpeech
+                if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+                mainHandler.post {
+                    if (disposed) return@post
+                    val activeEngine = engine ?: return@post
                     val (selected, count) = applyVoiceProfile(
                         activeEngine,
                         VexoraVoicePrefs.preset.value,
@@ -322,32 +325,32 @@ fun rememberVexoraSpeaker(): VexoraSpeakerState {
                     )
                     activeEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
-                            mainHandler.post { speakingId = utteranceId }
+                            mainHandler.post {
+                                if (!disposed) speakingId = utteranceId
+                            }
                         }
 
                         override fun onDone(utteranceId: String?) {
                             mainHandler.post {
-                                if (speakingId == utteranceId) speakingId = null
+                                if (!disposed && speakingId == utteranceId) speakingId = null
                             }
                         }
 
                         @Deprecated("Deprecated in Java")
                         override fun onError(utteranceId: String?) {
                             mainHandler.post {
-                                if (speakingId == utteranceId) speakingId = null
+                                if (!disposed && speakingId == utteranceId) speakingId = null
                             }
                         }
                     })
-                    mainHandler.post {
-                        ttsReady = selected
-                        spanishVoicesCount = count
-                        val queued = pendingUtterance
-                        if (selected && queued != null) {
-                            pendingUtterance = null
-                            val clean = sanitizeTextForSpeech(queued.second)
-                            if (clean.isNotBlank()) {
-                                activeEngine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, queued.first)
-                            }
+                    ttsReady = selected
+                    spanishVoicesCount = count
+                    val queued = pendingUtterance
+                    if (selected && queued != null) {
+                        pendingUtterance = null
+                        val clean = sanitizeTextForSpeech(queued.second)
+                        if (clean.isNotBlank()) {
+                            activeEngine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, queued.first)
                         }
                     }
                 }
@@ -357,6 +360,7 @@ fun rememberVexoraSpeaker(): VexoraSpeakerState {
         }
         ttsInstance = engine
         onDispose {
+            disposed = true
             pendingUtterance = null
             try {
                 engine?.stop()
@@ -585,8 +589,8 @@ fun rememberVexoraVoiceInput(
                             error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                             error == SpeechRecognizer.ERROR_SERVER ||
                             error == SpeechRecognizer.ERROR_AUDIO ||
-                            error == 12 || // ERROR_LANGUAGE_NOT_SUPPORTED (API 31+)
-                            error == 13    // ERROR_LANGUAGE_UNAVAILABLE (API 31+)
+                            error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                            error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                         if (fatalNeedsFallback) {
                             resetRecognizer()
                             if (intentAvailable && launchSystemVoiceDialog()) {
@@ -602,7 +606,8 @@ fun rememberVexoraVoiceInput(
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Micrófono ocupado. Espera un segundo e intenta de nuevo."
                             SpeechRecognizer.ERROR_AUDIO -> "Error de audio del micrófono. Revisa que no esté en uso."
                             SpeechRecognizer.ERROR_SERVER -> "El servicio de voz tardó en responder. Intenta de nuevo."
-                            12, 13 -> "Idioma español de voz no descargado. Escribe o activa el paquete de voz en Android."
+                            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Idioma español de voz no descargado. Escribe o activa el paquete de voz en Android."
                             else -> "No se pudo capturar la voz (código $error). Intenta de nuevo o escribe."
                         }
                     }

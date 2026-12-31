@@ -60,9 +60,9 @@ import com.example.ui.theme.VexoraVoid
 @Composable
 fun HeartsRow(
     hearts: Int,
+    modifier: Modifier = Modifier,
     maxHearts: Int = VexoraHeartsManager.MAX_HEARTS,
     iconSize: Dp = 18.dp,
-    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier,

@@ -131,7 +131,7 @@ fun FocusTimerScreen(
 
     val mins = remainingSeconds / 60
     val secs = remainingSeconds % 60
-    val formattedClock = String.format("%02d:%02d", mins, secs)
+    val formattedClock = String.format(java.util.Locale.ROOT, "%02d:%02d", mins, secs)
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(

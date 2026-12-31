@@ -10,8 +10,8 @@ import com.example.ui.theme.VexoraPurple
 import com.example.ui.theme.VexoraViolet
 
 /**
- * Metadata describing any 5,000-lesson curriculum track in Vexora Academy
- * (8 core academies + 23 Ultra Pro tools/options = 31 tracks × 5,000 = 155,000 lessons).
+ * Metadata describing any 20,000-lesson curriculum track in Vexora Academy
+ * (8 core academies + 23 Ultra Pro tools/options = 31 tracks × 20,000 = 620,000 lessons).
  */
 data class CurriculumTrack(
     val id: String,

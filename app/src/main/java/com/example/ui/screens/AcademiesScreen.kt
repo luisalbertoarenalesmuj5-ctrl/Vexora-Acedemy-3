@@ -286,7 +286,9 @@ fun SubjectDetailScreen(
     onAskTeacher: (subjectId: String, prompt: String) -> Unit = { _, _ -> },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    remember(context) { com.example.core.VexoraVoicePrefs.ensureLoaded(context) }
+    androidx.compose.runtime.LaunchedEffect(context) {
+        com.example.core.VexoraVoicePrefs.ensureLoaded(context)
+    }
     val activeVoice by com.example.core.VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val subject = remember(subjectId) { AcademyContent.subjectById(subjectId) }
     val builtInLessons = remember(subjectId) { AcademyContent.lessonsForSubject(subjectId) }

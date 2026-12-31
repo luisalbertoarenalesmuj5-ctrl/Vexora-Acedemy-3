@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,7 +124,7 @@ fun VexoraIntroPresentation(
 
     var stage by remember { mutableIntStateOf(0) }
     var highlightIdx by remember { mutableIntStateOf(0) }
-    var progressTarget by remember { mutableStateOf(0.08f) }
+    var progressTarget by remember { mutableFloatStateOf(0.08f) }
 
     val smoothProgress by animateFloatAsState(
         targetValue = progressTarget,

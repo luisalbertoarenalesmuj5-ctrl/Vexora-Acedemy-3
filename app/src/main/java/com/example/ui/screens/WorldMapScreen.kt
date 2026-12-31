@@ -98,7 +98,9 @@ fun WorldMapScreen(
     onOpenAi: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    VexoraVoicePrefs.ensureLoaded(context)
+    androidx.compose.runtime.LaunchedEffect(context) {
+        VexoraVoicePrefs.ensureLoaded(context)
+    }
     val activeVoice by VexoraVoicePrefs.preset.collectAsStateWithLifecycle()
     val playerLevel = LevelCalculator.levelFromXp(profile.xp.toInt())
     val zones = AcademyContent.worldZones

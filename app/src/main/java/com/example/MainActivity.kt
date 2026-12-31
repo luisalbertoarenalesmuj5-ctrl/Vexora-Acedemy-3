@@ -217,7 +217,7 @@ private fun VexoraAuthenticatedApp(
     emailVerified: Boolean,
 ) {
     val context = LocalContext.current
-    remember(context, currentUserId) {
+    LaunchedEffect(context, currentUserId) {
         VexoraHeartsManager.ensureLoaded(context, currentUserId)
         VexoraStudyToolsManager.ensureLoaded(context, currentUserId)
     }

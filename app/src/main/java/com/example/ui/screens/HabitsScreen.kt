@@ -196,7 +196,7 @@ fun HabitsScreen(
                                         text = if (totalHabits > 0 && doneToday == totalHabits) {
                                             "¡Día perfecto! Todos tus hábitos listos."
                                         } else {
-                                            "Completa hábitos para ganar XP (1 vez al día por hábito)"
+                                            "Registra tus hábitos diarios (el XP se gana en desafíos)"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
