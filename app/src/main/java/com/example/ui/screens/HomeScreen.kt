@@ -723,11 +723,15 @@ fun HomeScreen(
                                 text = "Centro de Exámenes Pro",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                 color = VexoraGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = "${AcademyContent.questions.size} preguntas • ${AcademyContent.subjects.size} academias • ${profile.examsCompleted} hechos",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         NeonGameButton(
@@ -1060,11 +1064,15 @@ fun HomeScreen(
                                         text = "Respiración y Calma",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = VexoraCyan,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = "3 técnicas con guía de voz • ${studyState.breathingSessions} sesiones",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 NeonGameButton(
@@ -1099,11 +1107,15 @@ fun HomeScreen(
                                         text = "Reto Relámpago 60s",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = VexoraGold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = "Récord: ${studyState.bestSpeedScore} pts • Combos ×3",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 NeonGameButton(
@@ -1136,11 +1148,15 @@ fun HomeScreen(
                                         text = "Memoria Vexora (Pares)",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = VexoraEmerald,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = if (studyState.bestMemoryMoves > 0) "Récord: ${studyState.bestMemoryMoves} jugadas • 3 niveles" else "Empareja conceptos y gana XP",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 NeonGameButton(
@@ -1173,11 +1189,15 @@ fun HomeScreen(
                                         text = "Ahorcado del Saber",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = VexoraPurple,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = "Récord racha: ${studyState.bestWordStreak} • 8 academias",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = VexoraTextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 NeonGameButton(

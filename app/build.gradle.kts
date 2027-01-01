@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.vexoraacademy.vxrklm"
     minSdk = 24
     targetSdk = 35
-    versionCode = 37
-    versionName = "5.7"
+    versionCode = 38
+    versionName = "5.8"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

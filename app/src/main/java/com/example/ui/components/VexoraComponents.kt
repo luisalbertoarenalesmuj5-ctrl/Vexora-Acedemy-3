@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -257,28 +258,31 @@ fun GlassCard(
         tonalElevation = 6.dp,
     ) {
         Box(
-            modifier = Modifier.background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        glowColor.copy(alpha = 0.12f),
-                        Color.Transparent,
-                        VexoraVoid.copy(alpha = 0.28f),
-                    )
-                )
-            )
-        ) {
-            // Precision top specular edge highlight
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth(0.86f)
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.42f), Color.Transparent)
+            modifier = Modifier
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            glowColor.copy(alpha = 0.12f),
+                            Color.Transparent,
+                            VexoraVoid.copy(alpha = 0.28f),
                         )
                     )
-            )
+                )
+                .drawBehind {
+                    val lineWidth = size.width * 0.86f
+                    val startX = (size.width - lineWidth) / 2f
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.42f), Color.Transparent),
+                            startX = startX,
+                            endX = startX + lineWidth,
+                        ),
+                        start = Offset(startX, 0.5.dp.toPx()),
+                        end = Offset(startX + lineWidth, 0.5.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+        ) {
             content()
         }
     }
@@ -316,7 +320,7 @@ fun NeonGameButton(
                 ambientColor = startColor.copy(alpha = 0.55f),
                 spotColor = endColor.copy(alpha = 0.65f),
             )
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
@@ -324,10 +328,23 @@ fun NeonGameButton(
                     else listOf(Color(0xFF283449), Color(0xFF3A4861))
                 )
             )
+            .drawBehind {
+                if (enabled) {
+                    val bevelH = 22.dp.toPx().coerceAtMost(size.height * 0.55f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                            startY = 0f,
+                            endY = bevelH,
+                        ),
+                        size = Size(size.width, bevelH),
+                    )
+                }
+            }
             .border(
-                width = 1.5.dp,
+                width = 1.2.dp,
                 brush = Brush.verticalGradient(
-                    colors = if (enabled) listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.20f))
+                    colors = if (enabled) listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.16f))
                     else listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f))
                 ),
                 shape = shape,
@@ -341,22 +358,8 @@ fun NeonGameButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Glossy 3D top specular highlight bevel
-        if (enabled) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(22.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
-                        )
-                    )
-            )
-        }
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
