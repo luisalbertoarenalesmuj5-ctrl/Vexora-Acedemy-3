@@ -4,13 +4,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,21 +28,37 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -128,7 +154,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
-private data class NavTab(val route: String, val label: String, val icon: ImageVector)
+private data class NavTab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val unselectedIcon: ImageVector,
+)
 
 private object Routes {
     const val HOME = "home"
@@ -136,7 +167,7 @@ private object Routes {
     const val AI = "ai"
     const val PROFILE = "profile"
     const val SUBJECT = "subject/{subjectId}"
-    const val CODELAB = "codelab"
+    const val CODELAB = "codelab?mode={mode}"
     const val EXAM = "exam/{subjectId}"
     const val RANKING = "ranking"
     const val SHOP = "shop"
@@ -276,7 +307,7 @@ private fun VexoraAuthenticatedApp(
             currentRoute == Routes.MATH_SPRINT || currentRoute == Routes.KNOWLEDGE_ATLAS ||
             currentRoute == Routes.SPEED_READER || currentRoute == Routes.TYPING_TEST ||
             currentRoute == Routes.GPA_CALC || currentRoute == Routes.INTERVAL_STUDY -> Routes.HOME
-        currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute == Routes.CODELAB || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS || currentRoute == Routes.MASSIVE_LESSONS -> Routes.ACADEMIES
+        currentRoute == Routes.ACADEMIES || currentRoute == Routes.SUBJECT || currentRoute.startsWith("codelab") || currentRoute == Routes.EXAM || currentRoute == Routes.FLASHCARDS || currentRoute == Routes.MASSIVE_LESSONS -> Routes.ACADEMIES
         currentRoute == Routes.AI -> Routes.AI
         currentRoute == Routes.PROFILE || currentRoute == Routes.ADMIN -> Routes.PROFILE
         else -> Routes.HOME
@@ -321,10 +352,10 @@ private fun VexoraAuthenticatedApp(
 
     val tabs = remember {
         listOf(
-            NavTab(Routes.HOME, "Inicio", Icons.Default.Home),
-            NavTab(Routes.ACADEMIES, "Academias", Icons.Default.School),
-            NavTab(Routes.AI, "Maestro", Icons.Default.Psychology),
-            NavTab(Routes.PROFILE, "Perfil", Icons.Default.Person),
+            NavTab(Routes.HOME, "Inicio", Icons.Filled.Home, Icons.Outlined.Home),
+            NavTab(Routes.ACADEMIES, "Academias", Icons.Filled.School, Icons.Outlined.School),
+            NavTab(Routes.AI, "Maestro", Icons.Filled.Psychology, Icons.Outlined.Psychology),
+            NavTab(Routes.PROFILE, "Perfil", Icons.Filled.Person, Icons.Outlined.Person),
         )
     }
     val aiExamState by aiViewModel.aiExamState.collectAsStateWithLifecycle()
@@ -348,39 +379,137 @@ private fun VexoraAuthenticatedApp(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     if (!useRail) {
-                        androidx.compose.foundation.layout.Column(
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 0.dp)
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(
-                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                            listOf(VexoraCyan.copy(alpha = 0.55f), VexoraPurple.copy(alpha = 0.65f), VexoraCyan.copy(alpha = 0.55f))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            VexoraVoid.copy(alpha = 0.65f),
+                                            VexoraVoid.copy(alpha = 0.92f),
                                         )
                                     )
-                            )
-                            NavigationBar(
-                                containerColor = VexoraVoid.copy(alpha = 0.96f),
-                                tonalElevation = 0.dp,
+                                )
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(30.dp),
+                                color = Color(0xF00B1324),
+                                shadowElevation = 0.dp,
+                                border = BorderStroke(
+                                    width = 0.9.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.22f),
+                                            Color.White.copy(alpha = 0.06f),
+                                        )
+                                    ),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .shadow(
+                                        elevation = 20.dp,
+                                        shape = RoundedCornerShape(30.dp),
+                                        ambientColor = Color.Black.copy(alpha = 0.7f),
+                                        spotColor = VexoraCyan.copy(alpha = 0.28f),
+                                    ),
                             ) {
-                                tabs.forEach { tab ->
-                                    val selected = activeTabRoute == tab.route
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateToTab(tab.route) },
-                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                        label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = VexoraCyan,
-                                            selectedTextColor = VexoraCyan,
-                                            unselectedIconColor = VexoraTextMuted,
-                                            unselectedTextColor = VexoraTextMuted,
-                                            indicatorColor = VexoraPurple.copy(alpha = 0.35f),
-                                        ),
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFF13203B).copy(alpha = 0.88f),
+                                                    Color(0xFF070D1B).copy(alpha = 0.96f),
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    tabs.forEach { tab ->
+                                        val isSelected = activeTabRoute == tab.route
+                                        val scale by animateFloatAsState(
+                                            targetValue = if (isSelected) 1.06f else 1.0f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMediumLow,
+                                            ),
+                                            label = "dock_scale_${tab.route}",
+                                        )
+                                        val interaction = remember { MutableInteractionSource() }
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(22.dp))
+                                                .background(
+                                                    if (isSelected) {
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                VexoraCyan.copy(alpha = 0.20f),
+                                                                VexoraCyan.copy(alpha = 0.08f),
+                                                            )
+                                                        )
+                                                    } else {
+                                                        Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                                    }
+                                                )
+                                                .semantics { selected = isSelected }
+                                                .testTag("nav_tab_${tab.route}")
+                                                .clickable(
+                                                    interactionSource = interaction,
+                                                    indication = androidx.compose.material3.ripple(color = VexoraCyan.copy(alpha = 0.24f)),
+                                                    role = Role.Tab,
+                                                    onClick = { navigateToTab(tab.route) },
+                                                )
+                                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isSelected) tab.icon else tab.unselectedIcon,
+                                                    contentDescription = tab.label,
+                                                    tint = if (isSelected) VexoraCyan else Color(0xFF94A3B8),
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .graphicsLayer {
+                                                            scaleX = scale
+                                                            scaleY = scale
+                                                        },
+                                                )
+                                                Text(
+                                                    text = tab.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        fontSize = 11.sp,
+                                                        letterSpacing = 0.1.sp,
+                                                    ),
+                                                    color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopCenter)
+                                                        .size(width = 18.dp, height = 2.5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            Brush.horizontalGradient(listOf(VexoraCyan, Color(0xFFA78BFA)))
+                                                        ),
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -449,7 +578,8 @@ private fun VexoraAuthenticatedApp(
                                         onOpenFlashcards = { safeNavigate("flashcards/all") },
                                         onOpenFocus = { safeNavigate(Routes.FOCUS) },
                                         onOpenNotes = { safeNavigate(Routes.NOTES) },
-                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenCodeLab = { safeNavigate("codelab?mode=500k") },
+                                        onOpenCodeLabMode = { mode -> safeNavigate("codelab?mode=$mode") },
                                         onOpenCalculator = { safeNavigate(Routes.CALCULATOR) },
                                         onOpenSpeedQuiz = { safeNavigate(Routes.SPEED_QUIZ) },
                                         onOpenFormulas = { safeNavigate(Routes.FORMULAS) },
@@ -478,7 +608,7 @@ private fun VexoraAuthenticatedApp(
                                     AcademiesHubScreen(
                                         profile = activeProfile,
                                         onOpenSubject = { id -> safeNavigate("subject/$id") },
-                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenCodeLab = { safeNavigate("codelab?mode=500k") },
                                         onOpenExam = { id -> safeNavigate("exam/$id") },
                                         onOpenMassiveLessons = { id -> safeNavigate("massive_lessons/$id") },
                                     )
@@ -494,7 +624,7 @@ private fun VexoraAuthenticatedApp(
                                         customLessons = customLessons,
                                         onBack = { safePopBack() },
                                         onCompleteLesson = vexoraViewModel::completeLesson,
-                                        onOpenCodeLab = { safeNavigate(Routes.CODELAB) },
+                                        onOpenCodeLab = { safeNavigate("codelab?mode=500k") },
                                         onOpenExam = { id -> safeNavigate("exam/$id") },
                                         onOpenFlashcards = { id -> safeNavigate("flashcards/$id") },
                                         onOpenMassiveLessons = { id -> safeNavigate("massive_lessons/$id") },
@@ -523,14 +653,25 @@ private fun VexoraAuthenticatedApp(
                                         },
                                     )
                                 }
-                                composable(Routes.CODELAB) {
+                                composable(
+                                    route = Routes.CODELAB,
+                                    arguments = listOf(navArgument("mode") {
+                                        type = NavType.StringType
+                                        defaultValue = "500k"
+                                    }),
+                                ) { entry ->
+                                    val mode = entry.arguments?.getString("mode") ?: "500k"
                                     CodeLabScreen(
                                         profile = activeProfile,
+                                        initialMode = mode,
                                         onBack = { safePopBack() },
                                         onChallengeCompleted = vexoraViewModel::completeCodeChallenge,
                                         onAskAiHelp = { prompt ->
                                             pendingAiPrompt = prompt
                                             navigateToTab(Routes.AI)
+                                        },
+                                        onEarnPracticeReward = { xp, coins, msg ->
+                                            vexoraViewModel.earnPracticeReward(xp, coins, msg)
                                         },
                                     )
                                 }
@@ -580,7 +721,7 @@ private fun VexoraAuthenticatedApp(
                                         studyRooms = studyRooms,
                                         onBack = { safePopBack() },
                                         onStartMathDuel = { safeNavigate("exam/matematicas") },
-                                        onStartCodeDuel = { safeNavigate(Routes.CODELAB) },
+                                        onStartCodeDuel = { safeNavigate("codelab?mode=challenges") },
                                         onCreateRoom = vexoraViewModel::createStudyRoom,
                                         onJoinRoom = vexoraViewModel::joinStudyRoom,
                                         onReportRoom = { roomId, reason ->

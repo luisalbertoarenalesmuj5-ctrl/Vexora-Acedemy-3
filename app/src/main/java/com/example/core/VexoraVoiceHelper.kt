@@ -399,7 +399,6 @@ fun rememberVexoraSpeaker(): VexoraSpeakerState {
                     engine.stop()
                     speakingId = null
                 } else {
-                    applyVoiceProfile(engine, preset, speed)
                     engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, id)
                 }
             },

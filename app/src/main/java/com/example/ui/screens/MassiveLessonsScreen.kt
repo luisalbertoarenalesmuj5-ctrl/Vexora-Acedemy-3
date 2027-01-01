@@ -559,7 +559,7 @@ fun MassiveLessonsScreen(
                 }
             }
 
-            // Pagination header + Mapa Vexora / Lista toggle
+            // Pagination header + Lista toggle
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

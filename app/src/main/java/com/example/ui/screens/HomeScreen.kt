@@ -137,6 +137,7 @@ fun HomeScreen(
     onOpenFocus: () -> Unit = {},
     onOpenNotes: () -> Unit = {},
     onOpenCodeLab: () -> Unit = {},
+    onOpenCodeLabMode: (String) -> Unit = { onOpenCodeLab() },
     onOpenCalculator: () -> Unit = {},
     onOpenSpeedQuiz: () -> Unit = {},
     onOpenFormulas: () -> Unit = {},
@@ -311,7 +312,7 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("home_version_badge"),
                             ) {
                                 Text(
-                                    text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Ultra Pro • 620,000 lecciones",
+                                    text = "v${BuildConfig.VERSION_NAME} • Ultra Pro • 500K Código + Consola App/Web",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = VexoraCyan,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -323,22 +324,22 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 NeonGameButton(
-                                    text = "Continuar\nAprendiendo",
-                                    icon = Icons.Default.PlayArrow,
+                                    text = "500K\nCódigo",
+                                    icon = Icons.Default.Code,
                                     startColor = VexoraRoyalBlue,
                                     endColor = VexoraCyan,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "continue_learning_button",
-                                    onClick = onContinueLearning,
+                                    testTag = "home_500k_code_button",
+                                    onClick = { onOpenCodeLabMode("500k") },
                                 )
                                 NeonGameButton(
-                                    text = "Arena de\nCódigo",
-                                    icon = Icons.Default.Code,
+                                    text = "Consola\nApp & Web",
+                                    icon = Icons.Default.PlayArrow,
                                     startColor = VexoraViolet,
                                     endColor = VexoraPurple,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "home_codelab_hero_button",
-                                    onClick = onOpenCodeLab,
+                                    testTag = "home_ide_console_button",
+                                    onClick = { onOpenCodeLabMode("console") },
                                 )
                             }
                         }

@@ -146,24 +146,29 @@ fun ProfileScreen(
                                     Icon(Icons.Default.Edit, "Editar nombre", tint = VexoraCyan, modifier = Modifier.size(18.dp))
                                 }
                             }
-                            val rankTitle = when {
-                                level >= 20 -> "Gran Maestro Élite"
-                                level >= 12 -> "Estratega Pro"
-                                level >= 6 -> "Académico Avanzado"
-                                level >= 3 -> "Investigador Junior"
-                                else -> "Estudiante Inicial"
-                            }
+                            val insignia = com.example.model.MasteryRanks.forLevel(level)
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = VexoraCyan.copy(alpha = 0.16f),
-                                border = BorderStroke(0.8.dp, VexoraCyan.copy(alpha = 0.55f)),
+                                color = insignia.primaryColor.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, insignia.primaryColor.copy(alpha = 0.7f)),
                             ) {
-                                Text(
-                                    text = "$rankTitle • Nivel $level",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = VexoraCyan,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WorkspacePremium,
+                                        contentDescription = "Insignia ${insignia.title}",
+                                        tint = insignia.accentColor,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "${insignia.title} • Nivel $level",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = insignia.primaryColor,
+                                    )
+                                }
                             }
                             if (!userEmail.isNullOrBlank()) {
                                 Text(userEmail, style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
@@ -173,6 +178,11 @@ fun ProfileScreen(
                         RadialLevelRing(level, into.toFloat() / needed.toFloat(), size = 72.dp)
                     }
                 }
+            }
+
+            // Prestige Mastery Insignia Ladder (Principiante -> Básico -> Intermedio -> Avanzado -> Experto -> Ultra Experto -> Maestro Supremo)
+            item {
+                com.example.ui.components.MasteryInsigniaCard(level = level)
             }
 
             // Stats summary
@@ -367,16 +377,17 @@ fun ProfileScreen(
                                 val done = lessons.count { it.id in profile.completedLessonIds }
                                 val ratio = if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size.toFloat()
                                 val pct = (ratio * 100).toInt()
+                                val (tierLabel, tierColor) = com.example.model.MasteryRanks.subjectTier(done, lessons.size)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
                                         text = subject.shortName,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = VexoraTextSecondary,
-                                        modifier = Modifier.width(68.dp),
+                                        modifier = Modifier.width(62.dp),
                                         maxLines = 1,
                                     )
                                     XpProgressBar(
@@ -385,18 +396,24 @@ fun ProfileScreen(
                                         startColor = subject.color,
                                         endColor = subject.accentColor,
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = tierColor.copy(alpha = 0.16f),
+                                        border = BorderStroke(0.7.dp, tierColor.copy(alpha = 0.55f)),
+                                    ) {
+                                        Text(
+                                            text = tierLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = tierColor,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                            maxLines = 1,
+                                        )
+                                    }
                                     Text(
                                         text = "$pct%",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = subject.accentColor,
-                                        modifier = Modifier.width(34.dp),
-                                        textAlign = TextAlign.End,
-                                    )
-                                    Text(
-                                        text = "$done/${lessons.size}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = VexoraTextSecondary,
-                                        modifier = Modifier.width(34.dp),
+                                        modifier = Modifier.width(32.dp),
                                         textAlign = TextAlign.End,
                                     )
                                 }

@@ -198,7 +198,7 @@ fun AcademiesHubScreen(
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGameButton(
-                        text = "Editor de Código",
+                        text = "500K Código + IDE",
                         icon = Icons.Default.Code,
                         startColor = VexoraElectricBlue,
                         endColor = VexoraCyan,
@@ -246,7 +246,7 @@ fun AcademiesHubScreen(
                                 color = VexoraGold,
                             )
                             Text(
-                                "${MassiveCurriculumEngine.TOTAL_TRACK_COUNT} opciones × 20,000 lecciones • Mapa Vexora • $doneMassive/$totalMassive",
+                                "${MassiveCurriculumEngine.TOTAL_TRACK_COUNT} rutas × 20,000 lecciones • Progreso $doneMassive/$totalMassive",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VexoraTextSecondary,
                             )

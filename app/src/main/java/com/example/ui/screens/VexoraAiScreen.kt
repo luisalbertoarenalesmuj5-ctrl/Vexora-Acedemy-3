@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,16 +11,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,10 +39,14 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.MaestroSpeed
 import com.example.core.MaestroVoicePreset
 import com.example.core.rememberVexoraSpeaker
 import com.example.core.rememberVexoraVoiceInput
@@ -71,6 +84,7 @@ import com.example.ui.components.NeonGameButton
 import com.example.ui.components.VirtualTeacherAvatar
 import com.example.ui.components.VoiceWaveVisualizer
 import com.example.ui.components.formatAiMarkdown
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.VexoraAmber
 import com.example.ui.theme.VexoraBorder
 import com.example.ui.theme.VexoraCyan
@@ -106,10 +120,12 @@ fun VexoraAiScreen(
     val quizState by aiViewModel.quizState.collectAsStateWithLifecycle()
     val aiExamState by aiViewModel.aiExamState.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     val selectedSubject = remember(selectedSubjectId) { AcademyContent.subjectById(selectedSubjectId) }
     var input by remember { mutableStateOf("") }
-    // Virtual Maestro voice is always enabled by default
+    // Fixed: autoSpeak can now actually be toggled ON/OFF by the speaker button
     var autoSpeak by remember { mutableStateOf(true) }
+    var showStudioControls by remember { mutableStateOf(false) }
     var lastSpokenMsgId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
 
@@ -213,7 +229,8 @@ fun VexoraAiScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -227,17 +244,21 @@ fun VexoraAiScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         VirtualTeacherAvatar(
-                            size = 58.dp,
+                            size = 48.dp,
                             isActive = isStreaming || speakingMsgId != null || voiceInput.isListening,
                             accentColor = speaker.preset.accentColor,
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = speaker.personaName,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = VexoraGold,
-                                )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = speaker.personaName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = VexoraGold,
+                                maxLines = 1,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = (if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor).copy(alpha = 0.22f),
@@ -247,7 +268,7 @@ fun VexoraAiScreen(
                                     ),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
@@ -266,20 +287,10 @@ fun VexoraAiScreen(
                                             },
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                             color = if (isStreaming || speakingMsgId != null || voiceInput.isListening) VexoraEmerald else speaker.preset.accentColor,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = "Voz ${speaker.preset.shortLabel} • ${selectedSubject.shortName} • $selectedLevel",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = VexoraTextSecondary,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
                                 VoiceWaveVisualizer(
                                     isActive = speakingMsgId != null || voiceInput.isListening,
                                     color = speaker.preset.accentColor,
@@ -288,24 +299,44 @@ fun VexoraAiScreen(
                         }
                         IconButton(
                             onClick = {
-                                if (speaker.isSpeaking) {
+                                val next = !autoSpeak
+                                autoSpeak = next
+                                if (!next) {
                                     speaker.stop()
                                 } else {
-                                    val last = messages.lastOrNull { !it.fromUser && it.text.isNotBlank() }
-                                    if (last != null) speaker.speak(last.id, last.text)
+                                    val last = messages.lastOrNull { !it.fromUser && it.text.isNotBlank() && !it.id.startsWith("welcome") }
+                                    if (last != null) {
+                                        lastSpokenMsgId = last.id
+                                        speaker.speak(last.id, last.text)
+                                    }
                                 }
                             },
                             modifier = Modifier.testTag("teacher_voice_toggle"),
                         ) {
                             Icon(
                                 imageVector = if (autoSpeak && ttsReady) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                                contentDescription = "Voz del Maestro siempre activa",
-                                tint = if (ttsReady) VexoraEmerald else VexoraTextSecondary,
+                                contentDescription = if (autoSpeak) "Silenciar lectura automática" else "Activar lectura automática",
+                                tint = when {
+                                    !ttsReady -> VexoraTextSecondary
+                                    autoSpeak -> VexoraEmerald
+                                    else -> VexoraRose
+                                },
+                            )
+                        }
+                        IconButton(
+                            onClick = { showStudioControls = !showStudioControls },
+                            modifier = Modifier.testTag("teacher_studio_toggle"),
+                        ) {
+                            Icon(
+                                imageVector = if (showStudioControls) Icons.Default.ExpandLess else Icons.Default.Tune,
+                                contentDescription = "Ajustes de voz y modo",
+                                tint = if (showStudioControls) VexoraGold else VexoraCyan,
                             )
                         }
                         IconButton(
                             onClick = {
                                 speaker.stop()
+                                lastSpokenMsgId = null
                                 aiViewModel.resetChat()
                             },
                             modifier = Modifier.testTag("teacher_reset_button"),
@@ -314,29 +345,7 @@ fun VexoraAiScreen(
                         }
                     }
 
-                    // 1-tap Voice selector row (Hombre / Mujer / Joven / Sabio / Futurista)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(MaestroVoicePreset.entries) { preset ->
-                            val selected = preset == speaker.preset
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (selected) preset.accentColor.copy(alpha = 0.25f) else VexoraVoid,
-                                border = BorderStroke(1.dp, if (selected) preset.accentColor else VexoraBorder),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clickable { speaker.selectPreset(preset, preview = true) }
-                                    .testTag("ai_voice_preset_${preset.id}"),
-                            ) {
-                                Text(
-                                    text = preset.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
-                                    color = if (selected) Color.White else VexoraTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
-                        }
-                    }
-
+                    // Always-accessible quick action buttons (compact height so chat gets maximum space!)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonGameButton(
                             text = "Reto (+45 XP)",
@@ -358,61 +367,171 @@ fun VexoraAiScreen(
                             onClick = { aiViewModel.generateAiExam(selectedSubject.id, selectedSubject.name, selectedLevel) },
                         )
                     }
-                }
-            }
 
-            // Teaching Mode selector row
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(TeacherMode.entries) { mode ->
-                    val active = mode == teacherMode
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (active) VexoraGold.copy(alpha = 0.24f) else VexoraSurface,
-                        border = BorderStroke(1.dp, if (active) VexoraGold else VexoraBorder),
-                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setTeacherMode(mode) },
+                    // Active config summary strip (tap to open full Studio & Subject selector)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = VexoraGold.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, VexoraGold.copy(alpha = 0.45f)),
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable { showStudioControls = !showStudioControls },
+                        ) {
+                            Text(
+                                text = teacherMode.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = VexoraGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = selectedSubject.color.copy(alpha = 0.22f),
+                            border = BorderStroke(0.8.dp, selectedSubject.color.copy(alpha = 0.55f)),
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable { showStudioControls = !showStudioControls },
+                        ) {
+                            Text(
+                                text = selectedSubject.shortName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = VexoraCyan.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, VexoraCyan.copy(alpha = 0.45f)),
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable { showStudioControls = !showStudioControls },
+                        ) {
+                            Text(
+                                text = selectedLevel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VexoraCyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
                         Text(
-                            text = mode.label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
-                            color = if (active) VexoraGold else VexoraTextSecondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            text = if (showStudioControls) "Ocultar" else "Cambiar",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = VexoraCyan,
+                            modifier = Modifier.minimumInteractiveComponentSize().clickable { showStudioControls = !showStudioControls }.padding(horizontal = 6.dp, vertical = 4.dp),
                         )
                     }
-                }
-            }
 
-            // Difficulty & Subject selectors
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(listOf("Básico", "Intermedio", "Avanzado")) { lvl ->
-                    val active = lvl == selectedLevel
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (active) VexoraCyan.copy(alpha = 0.25f) else VexoraSurface,
-                        border = BorderStroke(1.dp, if (active) VexoraCyan else VexoraBorder),
-                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setDifficulty(lvl) },
-                    ) {
-                        Text(
-                            text = lvl,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) VexoraCyan else VexoraTextSecondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                items(AcademyContent.subjects, key = { "ai_sub_${it.id}" }) { subject ->
-                    val active = subject.id == selectedSubject.id
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (active) subject.color.copy(alpha = 0.32f) else VexoraSurface,
-                        border = BorderStroke(1.dp, if (active) subject.color else VexoraBorder),
-                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setSubject(subject.id) },
-                    ) {
-                        Text(
-                            text = subject.shortName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) Color.White else VexoraTextSecondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                    // Collapsible Studio Drawer: Mode, Level, Subject, Voice & Speed
+                    AnimatedVisibility(visible = showStudioControls) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Modo pedagógico", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraGold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(TeacherMode.entries) { mode ->
+                                    val active = mode == teacherMode
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (active) VexoraGold.copy(alpha = 0.24f) else VexoraVoid,
+                                        border = BorderStroke(1.dp, if (active) VexoraGold else VexoraBorder),
+                                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setTeacherMode(mode) },
+                                    ) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+                                            color = if (active) VexoraGold else VexoraTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text("Nivel y Academia", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraCyan)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(listOf("Básico", "Intermedio", "Avanzado")) { lvl ->
+                                    val active = lvl == selectedLevel
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (active) VexoraCyan.copy(alpha = 0.25f) else VexoraVoid,
+                                        border = BorderStroke(1.dp, if (active) VexoraCyan else VexoraBorder),
+                                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setDifficulty(lvl) },
+                                    ) {
+                                        Text(
+                                            text = lvl,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) VexoraCyan else VexoraTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                                items(AcademyContent.subjects, key = { "ai_sub_${it.id}" }) { subject ->
+                                    val active = subject.id == selectedSubject.id
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (active) subject.color.copy(alpha = 0.32f) else VexoraVoid,
+                                        border = BorderStroke(1.dp, if (active) subject.color else VexoraBorder),
+                                        modifier = Modifier.minimumInteractiveComponentSize().clickable { aiViewModel.setSubject(subject.id) },
+                                    ) {
+                                        Text(
+                                            text = subject.shortName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) Color.White else VexoraTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text("Voz del Maestro", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = VexoraCyan)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(MaestroVoicePreset.entries) { preset ->
+                                    val selected = preset == speaker.preset
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (selected) preset.accentColor.copy(alpha = 0.25f) else VexoraVoid,
+                                        border = BorderStroke(1.dp, if (selected) preset.accentColor else VexoraBorder),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { speaker.selectPreset(preset, preview = true) }
+                                            .testTag("ai_voice_preset_${preset.id}"),
+                                    ) {
+                                        Text(
+                                            text = preset.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
+                                            color = if (selected) Color.White else VexoraTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text("Velocidad:", style = MaterialTheme.typography.labelSmall, color = VexoraTextSecondary)
+                                MaestroSpeed.entries.forEach { spd ->
+                                    val active = spd == speaker.speed
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (active) VexoraEmerald.copy(alpha = 0.24f) else VexoraVoid,
+                                        border = BorderStroke(1.dp, if (active) VexoraEmerald else VexoraBorder),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { speaker.selectSpeed(spd, preview = false) }
+                                            .testTag("ai_voice_speed_${spd.id}"),
+                                    ) {
+                                        Text(
+                                            text = spd.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal),
+                                            color = if (active) VexoraEmerald else VexoraTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (autoSpeak) "Auto-voz ON" else "Auto-voz OFF",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (autoSpeak) VexoraEmerald else VexoraRose,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -448,44 +567,12 @@ fun VexoraAiScreen(
                             ),
                             modifier = Modifier.widthIn(max = 310.dp),
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (msg.fromUser) "Tú" else speaker.personaName,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (msg.fromUser) VexoraCyan else speaker.preset.accentColor,
-                                    )
-                                    if (!msg.fromUser && msg.text.isNotBlank() && ttsReady) {
-                                        val isSpeakingThis = speakingMsgId == msg.id
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = (if (isSpeakingThis) VexoraGold else VexoraCyan).copy(alpha = 0.16f),
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clickable { speakText(msg.id, msg.text) }
-                                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Icon(
-                                                    imageVector = if (isSpeakingThis) Icons.Default.StopCircle else Icons.AutoMirrored.Filled.VolumeUp,
-                                                    contentDescription = if (isSpeakingThis) "Detener audio" else "Escuchar explicación",
-                                                    tint = if (isSpeakingThis) VexoraGold else VexoraCyan,
-                                                    modifier = Modifier.size(14.dp),
-                                                )
-                                                Text(
-                                                    text = if (isSpeakingThis) "Parar" else "Oír",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (isSpeakingThis) VexoraGold else VexoraCyan,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(4.dp))
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = if (msg.fromUser) "Tú" else speaker.personaName,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (msg.fromUser) VexoraCyan else speaker.preset.accentColor,
+                                )
                                 if (msg.text.isBlank() && isStreaming) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = VexoraCyan)
@@ -494,11 +581,78 @@ fun VexoraAiScreen(
                                 } else if (msg.fromUser) {
                                     Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = VexoraTextPrimary)
                                 } else {
-                                    Text(
-                                        text = formatAiMarkdown(msg.text, boldColor = VexoraGold, codeColor = VexoraCyan),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = VexoraTextPrimary,
+                                    AiMessageRichBody(
+                                        rawText = msg.text,
+                                        onCopyCode = { snippet ->
+                                            val cm = context.getSystemService(ClipboardManager::class.java)
+                                            cm?.setPrimaryClip(ClipData.newPlainText("Código Vexora", snippet))
+                                            Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+                                        },
                                     )
+                                }
+                                if (!msg.fromUser && msg.text.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = VexoraCyan.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.6.dp, VexoraCyan.copy(alpha = 0.35f)),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable {
+                                                    val cm = context.getSystemService(ClipboardManager::class.java)
+                                                    cm?.setPrimaryClip(ClipData.newPlainText("Respuesta Maestro", msg.text))
+                                                    Toast.makeText(context, "Texto copiado", Toast.LENGTH_SHORT).show()
+                                                },
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ContentCopy,
+                                                    contentDescription = "Copiar respuesta",
+                                                    tint = VexoraCyan,
+                                                    modifier = Modifier.size(12.dp),
+                                                )
+                                                Text("Copiar", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                                            }
+                                        }
+                                        if (ttsReady) {
+                                            Spacer(Modifier.width(6.dp))
+                                            val isSpeakingThis = speakingMsgId == msg.id
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = (if (isSpeakingThis) VexoraGold else VexoraEmerald).copy(alpha = 0.14f),
+                                                border = BorderStroke(0.6.dp, (if (isSpeakingThis) VexoraGold else VexoraEmerald).copy(alpha = 0.45f)),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clickable { speakText(msg.id, msg.text) },
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isSpeakingThis) Icons.Default.StopCircle else Icons.AutoMirrored.Filled.VolumeUp,
+                                                        contentDescription = if (isSpeakingThis) "Detener audio" else "Escuchar explicación",
+                                                        tint = if (isSpeakingThis) VexoraGold else VexoraEmerald,
+                                                        modifier = Modifier.size(13.dp),
+                                                    )
+                                                    Text(
+                                                        text = if (isSpeakingThis) "Parar" else "Oír",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (isSpeakingThis) VexoraGold else VexoraEmerald,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -780,3 +934,98 @@ fun VexoraAiScreen(
         AiQuizState.Idle -> {}
     }
 }
+
+private val AI_CODE_BLOCK_REGEX = Regex("```(\\w*)\\n?([\\s\\S]*?)```")
+
+@Composable
+private fun AiMessageRichBody(
+    rawText: String,
+    onCopyCode: (String) -> Unit,
+) {
+    val parts = remember(rawText) {
+        val list = mutableListOf<Triple<Boolean, String, String>>() // isCode, lang, content
+        var cursor = 0
+        AI_CODE_BLOCK_REGEX.findAll(rawText).forEach { match ->
+            if (match.range.first > cursor) {
+                val prose = rawText.substring(cursor, match.range.first).trim()
+                if (prose.isNotEmpty()) list.add(Triple(false, "", prose))
+            }
+            val lang = match.groupValues[1].ifBlank { "código" }
+            val code = match.groupValues[2].trimEnd()
+            if (code.isNotEmpty()) list.add(Triple(true, lang, code))
+            cursor = match.range.last + 1
+        }
+        if (cursor < rawText.length) {
+            val tail = rawText.substring(cursor).trim()
+            if (tail.isNotEmpty()) list.add(Triple(false, "", tail))
+        }
+        list
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        parts.forEach { (isCode, lang, content) ->
+            if (!isCode) {
+                Text(
+                    text = formatAiMarkdown(content, boldColor = VexoraGold, codeColor = VexoraCyan),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VexoraTextPrimary,
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = VexoraVoid,
+                    border = BorderStroke(1.dp, VexoraCyan.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF0E1B36))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = lang.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = VexoraGold,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = VexoraCyan.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { onCopyCode(content) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, "Copiar código", tint = VexoraCyan, modifier = Modifier.size(11.dp))
+                                    Text("Copiar código", style = MaterialTheme.typography.labelSmall, color = VexoraCyan)
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(10.dp),
+                        ) {
+                            Text(
+                                text = content,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    color = VexoraCyan,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

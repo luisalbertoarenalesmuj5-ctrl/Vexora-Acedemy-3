@@ -24,10 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Web
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,17 +41,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AcademyContent
+import com.example.data.CodeLabProgressStore
+import com.example.data.MassiveCodeLabEngine
+import com.example.data.SavedCodeProject
+import com.example.data.SavedProjectsStore
+import com.example.data.WebIdeHelper
 import com.example.model.CodeChallenge
 import com.example.model.StudentProfile
 import com.example.ui.components.GlassCard
@@ -73,7 +84,13 @@ fun CodeLabScreen(
     onBack: () -> Unit,
     onChallengeCompleted: (challengeId: String, xp: Int, coins: Int) -> Unit,
     onAskAiHelp: (String) -> Unit,
+    onEarnPracticeReward: (xp: Int, coins: Int, message: String) -> Unit = { _, _, _ -> },
+    initialMode: String = "500k",
 ) {
+    val context = LocalContext.current
+    var activeMode by remember(initialMode) {
+        mutableStateOf(if (initialMode == "console" || initialMode == "challenges") initialMode else "500k")
+    } // "500k" | "console" | "challenges"
     var selectedChallenge by remember { mutableStateOf(AcademyContent.codeChallenges.first()) }
     var code by remember(selectedChallenge) { mutableStateOf(selectedChallenge.starterCode) }
     var outputText by remember(selectedChallenge) { mutableStateOf("Consola lista. Pulsa «Ejecutar» para probar tu código de forma segura.") }
@@ -83,6 +100,27 @@ fun CodeLabScreen(
     val doneCodeCount = remember(profile.completedLessonIds) {
         AcademyContent.codeChallenges.count { "code_${it.id}" in profile.completedLessonIds }
     }
+
+    // 500,000-lesson Code Track state
+    var completed500k by remember(profile.userId) { mutableStateOf(CodeLabProgressStore.loadCompleted(context, profile.userId)) }
+    var currentLessonNum by remember(profile.userId) { mutableIntStateOf(CodeLabProgressStore.loadLastLesson(context, profile.userId)) }
+    var jumpInput by remember(currentLessonNum) { mutableStateOf(currentLessonNum.toString()) }
+    val current500kLesson = remember(currentLessonNum) { MassiveCodeLabEngine.lessonAt(currentLessonNum) }
+    var lesson500kCode by remember(currentLessonNum) { mutableStateOf(current500kLesson.starterCode) }
+    var lesson500kOutput by remember(currentLessonNum) { mutableStateOf("Edita el código y pulsa «Verificar Reto» para ganar XP real.") }
+    var lesson500kPassed by remember(currentLessonNum) { mutableStateOf(false) }
+
+    // Live App/Web IDE Console state (multi-tab HTML/CSS/JS + Saved Projects)
+    val initialSplit = remember { WebIdeHelper.splitTemplate(MassiveCodeLabEngine.templates.first()) }
+    var ideLanguage by remember { mutableStateOf(MassiveCodeLabEngine.templates.first().language) }
+    var ideHtml by remember { mutableStateOf(initialSplit.first) }
+    var ideCss by remember { mutableStateOf(initialSplit.second) }
+    var ideJs by remember { mutableStateOf(initialSplit.third) }
+    var ideActiveWebTab by remember { mutableStateOf("HTML") }
+    var ideRunVersion by remember { mutableIntStateOf(0) }
+    var ideLogs by remember { mutableStateOf("Consola Studio lista. Pulsa «Ejecutar en Vivo».") }
+    var ideShowPreview by remember { mutableStateOf(true) }
+    var savedProjects by remember(profile.userId) { mutableStateOf(SavedProjectsStore.loadAll(context, profile.userId)) }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -122,6 +160,190 @@ fun CodeLabScreen(
                     endColor = VexoraEmerald,
                 )
             }
+
+            // Ultra Pro 3-Mode IDE Switcher
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple("500k", "500K Código", Icons.Default.LibraryBooks),
+                        Triple("console", "Consola IDE", Icons.Default.Web),
+                        Triple("challenges", "Retos PDF", Icons.Default.Code),
+                    ).forEach { (id, label, icon) ->
+                        val active = activeMode == id
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) VexoraCyan.copy(alpha = 0.24f) else VexoraVoid.copy(alpha = 0.85f),
+                            border = BorderStroke(1.2.dp, if (active) VexoraCyan else VexoraBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("codelab_mode_$id")
+                                .clickable { activeMode = id },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(icon, contentDescription = label, tint = if (active) VexoraCyan else VexoraTextSecondary, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium),
+                                    color = if (active) VexoraCyan else VexoraTextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (activeMode == "500k") {
+                item {
+                    CodeLessons500kSection(
+                        currentLesson = current500kLesson,
+                        lessonCode = lesson500kCode,
+                        jumpInput = jumpInput,
+                        completedCount = completed500k.size,
+                        isCurrentDone = current500kLesson.number in completed500k,
+                        consoleOutput = lesson500kOutput,
+                        lastPassed = lesson500kPassed,
+                        onJumpInputChange = { jumpInput = it },
+                        onSelectLessonNumber = { nextNum ->
+                            val safe = nextNum.coerceIn(1, MassiveCodeLabEngine.TOTAL_CODE_LESSONS)
+                            currentLessonNum = safe
+                            CodeLabProgressStore.saveLastLesson(context, profile.userId, safe)
+                        },
+                        onCodeChange = { lesson500kCode = it },
+                        onVerifyLesson = {
+                            val missing = current500kLesson.requiredTokens.filter { tok ->
+                                !lesson500kCode.contains(tok, ignoreCase = current500kLesson.track.language == "SQL")
+                            }
+                            if (missing.isEmpty()) {
+                                lesson500kPassed = true
+                                val newlyCompleted = CodeLabProgressStore.markCompleted(context, profile.userId, current500kLesson.number)
+                                if (newlyCompleted) {
+                                    completed500k = completed500k + current500kLesson.number
+                                    lesson500kOutput = "✓ ¡Lección #${current500kLesson.number} verificada!\n+${current500kLesson.xpReward} XP • +${current500kLesson.coinsReward} monedas"
+                                    onEarnPracticeReward(
+                                        current500kLesson.xpReward,
+                                        current500kLesson.coinsReward,
+                                        "¡Lección de código #${current500kLesson.number} completada!",
+                                    )
+                                } else {
+                                    lesson500kOutput = "✓ ¡Código válido! Ya obtuviste el XP de esta lección anteriormente."
+                                }
+                            } else {
+                                lesson500kPassed = false
+                                lesson500kOutput = "✕ Faltan elementos clave:\n• ${missing.joinToString("\n• ")}\nRevisa la pista e inténtalo de nuevo."
+                            }
+                        },
+                        onOpenInConsole = { snippet, lang ->
+                            if (lang.equals("HTML", true) || lang.equals("CSS", true) || lang.equals("JavaScript", true)) {
+                                val parts = WebIdeHelper.splitTemplate(
+                                    com.example.data.IdeTemplate("tmp", "Lección", lang, "Web", snippet)
+                                )
+                                ideHtml = parts.first
+                                ideCss = parts.second
+                                ideJs = parts.third
+                                ideActiveWebTab = if (lang.equals("CSS", true)) "CSS" else if (lang.equals("JavaScript", true)) "JS" else "HTML"
+                                ideShowPreview = true
+                            } else {
+                                ideHtml = snippet
+                                ideCss = ""
+                                ideJs = ""
+                                ideShowPreview = false
+                            }
+                            ideLanguage = lang
+                            ideRunVersion += 1
+                            ideLogs = "[log] Cargada Lección #${current500kLesson.number} en Studio IDE."
+                            activeMode = "console"
+                        },
+                        onAskAiHelp = onAskAiHelp,
+                    )
+                }
+            } else if (activeMode == "console") {
+                item {
+                    IdeConsolePlaygroundSection(
+                        htmlCode = ideHtml,
+                        cssCode = ideCss,
+                        jsCode = ideJs,
+                        ideLanguage = ideLanguage,
+                        activeWebTab = ideActiveWebTab,
+                        runVersion = ideRunVersion,
+                        consoleLogs = ideLogs,
+                        showPreview = ideShowPreview,
+                        savedProjects = savedProjects,
+                        onWebTabChange = { ideActiveWebTab = it },
+                        onHtmlChange = { ideHtml = it },
+                        onCssChange = { ideCss = it },
+                        onJsChange = { ideJs = it },
+                        onTogglePreview = { ideShowPreview = it },
+                        onSelectTemplate = { tpl ->
+                            val parts = WebIdeHelper.splitTemplate(tpl)
+                            ideLanguage = tpl.language
+                            ideHtml = parts.first
+                            ideCss = parts.second
+                            ideJs = parts.third
+                            ideActiveWebTab = "HTML"
+                            ideRunVersion += 1
+                            ideLogs = "[log] Plantilla '${tpl.title}' (${tpl.language}) cargada."
+                            ideShowPreview = tpl.language == "HTML" || tpl.language == "CSS" || tpl.language == "JavaScript"
+                        },
+                        onLoadProject = { proj ->
+                            ideLanguage = proj.language
+                            ideHtml = proj.html
+                            ideCss = proj.css
+                            ideJs = proj.js
+                            ideActiveWebTab = "HTML"
+                            ideRunVersion += 1
+                            ideLogs = "[log] Proyecto '${proj.name}' abierto."
+                            ideShowPreview = proj.language == "HTML" || proj.language == "CSS" || proj.language == "JavaScript"
+                        },
+                        onSaveProject = { name ->
+                            savedProjects = SavedProjectsStore.saveProject(
+                                context,
+                                profile.userId,
+                                SavedCodeProject(
+                                    id = "",
+                                    name = name,
+                                    language = ideLanguage,
+                                    html = ideHtml,
+                                    css = ideCss,
+                                    js = ideJs,
+                                    updatedAt = System.currentTimeMillis(),
+                                ),
+                            )
+                            ideLogs = "[log] Proyecto '$name' guardado localmente."
+                        },
+                        onDeleteProject = { id ->
+                            savedProjects = SavedProjectsStore.deleteProject(context, profile.userId, id)
+                        },
+                        onRunInLiveConsole = {
+                            ideRunVersion += 1
+                            val combinedSource = "$ideHtml\n$ideCss\n$ideJs"
+                            val prints = Regex("""(?:println|print|console\.log)\s*\(\s*["']([^"']*)["']\s*\)""")
+                                .findAll(combinedSource)
+                                .map { "> ${it.groupValues[1]}" }
+                                .toList()
+                            ideLogs = if (ideLanguage == "HTML" || ideLanguage == "CSS" || ideLanguage == "JavaScript") {
+                                ideShowPreview = true
+                                (listOf("✓ Renderizado en Vivo actualizado (Ejecución #$ideRunVersion)") + prints).joinToString("\n")
+                            } else {
+                                ideShowPreview = false
+                                if (prints.isNotEmpty()) prints.joinToString("\n")
+                                else "✓ Sintaxis $ideLanguage lista (Ejecución #$ideRunVersion). Usa println()/print() para ver salida."
+                            }
+                        },
+                        onClearLogs = { ideLogs = "Consola limpia." },
+                        onConsoleLog = { line ->
+                            ideLogs = if (ideLogs.length > 1500) line else "$ideLogs\n$line"
+                        },
+                        onAskAiHelp = onAskAiHelp,
+                    )
+                }
+            } else {
 
             if (AcademyContent.codeChallenges.isNotEmpty() && doneCodeCount >= AcademyContent.codeChallenges.size) {
                 item {
@@ -346,6 +568,7 @@ fun CodeLabScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

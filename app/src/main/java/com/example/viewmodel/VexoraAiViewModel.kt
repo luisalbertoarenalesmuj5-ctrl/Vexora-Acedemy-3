@@ -129,6 +129,8 @@ class VexoraAiViewModel(
         lastFailedPrompt = null
         _errorMessage.value = null
         _canRetryLast.value = false
+        _quizState.value = AiQuizState.Idle
+        _aiExamState.value = AiExamState.Idle
         _messages.value = listOf(welcomeMessage())
     }
 
@@ -153,6 +155,9 @@ class VexoraAiViewModel(
     private fun trimHistoryIfNeeded() {
         while (conversationHistory.size > MAX_HISTORY_ENTRIES) {
             conversationHistory.removeAt(0)
+            if (conversationHistory.isNotEmpty() && conversationHistory.first().role != "user") {
+                conversationHistory.removeAt(0)
+            }
         }
     }
 

@@ -193,6 +193,20 @@ class VexoraAiRepository {
         }
     }
 
+    private fun extractJsonObject(raw: String): JSONObject {
+        val cleaned = raw
+            .trim()
+            .removePrefix("```json")
+            .removePrefix("```JSON")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        val slice = if (start >= 0 && end > start) cleaned.substring(start, end + 1) else cleaned
+        return JSONObject(slice)
+    }
+
     suspend fun generateCustomQuestion(
         subjectId: String,
         subjectName: String,
@@ -207,7 +221,12 @@ class VexoraAiRepository {
             buffer.toString()
         }
         require(jsonText.isNotBlank()) { "El Maestro Virtual devolvió una respuesta vacía." }
-        return parseQuestion(JSONObject(jsonText), subjectId, difficulty)
+        return try {
+            parseQuestion(extractJsonObject(jsonText), subjectId, difficulty)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse AI quiz JSON", e)
+            throw IllegalStateException("La respuesta del reto llegó incompleta. Toca Reintentar.")
+        }
     }
 
     suspend fun generateAiExam(
@@ -226,10 +245,15 @@ class VexoraAiRepository {
             buffer.toString()
         }
         require(jsonText.isNotBlank()) { "El Maestro Virtual devolvió un examen vacío." }
-        val root = JSONObject(jsonText)
-        val arr = root.getJSONArray("questions")
-        return (0 until arr.length()).map { idx ->
-            parseQuestion(arr.getJSONObject(idx), subjectId, difficulty)
+        return try {
+            val root = extractJsonObject(jsonText)
+            val arr = root.getJSONArray("questions")
+            (0 until arr.length()).mapNotNull { idx ->
+                runCatching { parseQuestion(arr.getJSONObject(idx), subjectId, difficulty) }.getOrNull()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse AI exam JSON", e)
+            throw IllegalStateException("No se pudo leer el examen generado. Intenta de nuevo.")
         }
     }
 
@@ -239,16 +263,25 @@ class VexoraAiRepository {
         difficulty: String,
     ): InteractiveQuestion {
         val optionsArr = json.getJSONArray("options")
-        val options = (0 until optionsArr.length()).map { optionsArr.getString(it) }
+        val options = (0 until optionsArr.length())
+            .map { optionsArr.getString(it).trim() }
+            .filter { it.isNotEmpty() }
+        require(options.size >= 2) { "Opciones insuficientes" }
+        val prompt = json.getString("prompt").trim()
+        require(prompt.isNotEmpty()) { "Pregunta vacía" }
         return InteractiveQuestion(
             id = "ai_${UUID.randomUUID().toString().take(8)}",
             subjectId = subjectId,
-            prompt = json.getString("prompt"),
+            prompt = prompt,
             type = QuestionType.MULTIPLE_CHOICE,
             options = options,
-            correctIndex = json.optInt("correctIndex", 0).coerceIn(0, (options.size - 1).coerceAtLeast(0)),
-            explanation = json.getString("explanation"),
-            hint = json.optString("hint", "Analiza cada opción paso a paso."),
+            correctIndex = json.optInt("correctIndex", 0).coerceIn(0, options.lastIndex),
+            explanation = json.optString("explanation", "Revisa el concepto principal paso a paso.").ifBlank {
+                "Revisa el concepto principal paso a paso."
+            },
+            hint = json.optString("hint", "Analiza cada opción paso a paso.").ifBlank {
+                "Analiza cada opción paso a paso."
+            },
             difficulty = difficulty,
         )
     }
